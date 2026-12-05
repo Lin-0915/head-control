@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151bef">
+  <title>点头电台</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <h1>点头电台<span>.</span></h1>
+        <p>左右摇头切下一首，轻点一下头切上一首。</p>
+      </div>
+      <div class="brand-glyph" aria-hidden="true">♫</div>
+    </header>
+
+    <div class="workspace">
+      <section class="panel player-panel" aria-labelledby="now-playing">
+        <div class="panel-head">
+          <h2 id="now-playing">本地歌单</h2>
+          <span id="track-index" class="mono">01 / 03</span>
+        </div>
+        <div id="cover" class="cover" data-track="0">
+          <div class="cover-art" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="cover-text">
+            <span id="track-style">环境音与铃声</span>
+            <strong id="track-name">云层</strong>
+          </div>
+        </div>
+        <audio id="audio" preload="metadata"></audio>
+        <div class="progress-row">
+          <span id="elapsed">0:00</span>
+          <progress id="progress" max="1" value="0" aria-label="播放进度"></progress>
+          <span id="duration">0:00</span>
+        </div>
+        <div class="player-controls">
+          <button class="primary" id="play" type="button">播放</button>
+          <button class="secondary" id="previous" type="button">上一首</button>
+          <button class="secondary" id="next" type="button">下一首 <span aria-hidden="true">⏭</span></button>
+        </div>
+        <p id="player-feedback" class="feedback" role="status">点击「播放」开始。</p>
+        <ol id="track-list" class="track-list" aria-label="歌曲列表"></ol>
+      </section>
+
+      <section class="panel gesture-panel" aria-labelledby="gesture-title">
+        <div class="panel-head">
+          <h2 id="gesture-title">头势控制</h2>
+          <span id="camera-status" class="camera-status" data-active="false">未开启</span>
+        </div>
+        <div class="camera-stage">
+          <video id="camera-video" muted playsinline hidden></video>
+          <div id="camera-placeholder" class="camera-placeholder">
+            <div class="frame-icon" aria-hidden="true"><span></span></div>
+            <p>把脸放在画面中央</p>
+          </div>
+          <div id="camera-guide" class="camera-guide" aria-hidden="true" hidden></div>
+        </div>
+        <div class="camera-controls">
+          <button id="camera-toggle" class="primary" type="button">开启摄像头</button>
+          <button id="calibrate" class="secondary" type="button" disabled>重新校准</button>
+        </div>
+        <p id="camera-hint" class="feedback camera-hint" role="status">识别在浏览器中运行，画面不会保存。</p>
+        <p id="last-gesture" class="feedback" role="status">最近识别：—</p>
+        <div class="measurements" aria-label="识别读数">
+          <div><span>点头偏差</span><strong id="gesture-delta">—</strong></div>
+          <div><span>摇头偏差</span><strong id="gesture-yaw">—</strong></div>
+          <div><span>手势切歌</span><strong id="skip-count">0</strong></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
