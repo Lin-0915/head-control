@@ -4,10 +4,22 @@
 
 ## 启动
 
-在 `head-control` 目录打开 PowerShell。首次运行时用 Python 3 下载识别依赖，再启动静态页面：
+在 `head-control` 目录打开 PowerShell。首次运行时用 Python 3 准备离线识别模型：
 
 ```powershell
 python .\prepare_inputs.py
+```
+
+Windows 客户端开发版使用 Node.js 22.12 或以上版本和 pnpm。安装依赖并启动桌面窗口：
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm start
+```
+
+也可以用浏览器验证同一套播放器：
+
+```powershell
 python .\serve_demo.py
 ```
 
@@ -72,5 +84,19 @@ python .\serve_demo.py
 | 小米 14 离线模型 | 待在飞行模式下验证 MediaPipe 和 Vosk 模型能从 APK 本地资源加载。 |
 
 [网易云官方 CLI 说明](https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md) · [Capacitor 环境要求](https://capacitorjs.com/docs/getting-started/environment-setup#android-requirements)
+
+## 软件建设计划
+
+比赛主交付为 Windows 离线安装包。Android 通过 Capacitor 复用播放器逻辑和识别模块，使用单栏内容区、底部迷你播放器和全屏播放页。在小米 14 上通过前台播放、前摄、麦克风和离线模型验证后再把 APK 放入提交包。
+
+| 时间 | 开发任务 | 验收 |
+| --- | --- | --- |
+| 12 月 6–7 日 | Electron 桌面入口，主页、正在播放和右侧待播抽屉。点头电台沿用自己的品牌与配色，界面参考提供的三张图。 | Windows 桌面窗口能播放本地音轨，切换视图时播放不中断。 |
+| 12 月 7–9 日 | 语音接入播放、暂停、上下首、音量、三种播放顺序、收藏、待播和视图切换。现有头势和手势继续调用同一套播放器命令。再验证语音搜索和点歌；网易云默认使用官方扫码授权。 | 播放音乐时，三类非触屏控制都能切歌。重复收藏只保留一条，播放状态与最近识别结果在界面上可见。 |
+| 12 月 8 日晚 | 检查网易云授权、歌单读取、客户端实际播放和红心写入的进度。 | 分别记录通过项。若音源尚未验证，比赛使用内置曲库。 |
+| 12 月 10 日 | 冻结并打包 Windows 版，断网复测。Android 按真机测试结果决定是否一同交付。 | Windows 双击启动，现场完整演示无需手动开服务。完成五分钟以内的演示录屏。 |
+| 12 月 11 日 12:00 前 | 整理比赛材料。 | 压缩包包含已验收的客户端、代码仓库链接、使用文档与演示视频。 |
+
+本地网易云资料提供扫码和刷新令牌、用户歌单、播放地址、红心读写接口。接入时分别验证授权、歌单和实际播出，应用密钥保存在签名服务。开源 `api-enhanced` 可用于评估搜索能力，比赛登录和曲库优先走已开通的官方接口。云端不可用时保留本地播放器和三种非触屏控制。
 
 参考 [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker?tab=Web)、[Gesture Recognizer](https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer?tab=Web)、[Camerastein 的头部几何比例实现](https://github.com/andyed/camerastein/blob/main/js/tasks-vision/face-feature-channel.js)、[Vosk Browser](https://github.com/ccoreilly/vosk-browser) 和 [Vosk 中文模型](https://alphacephei.com/vosk/models)。
