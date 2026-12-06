@@ -1,5 +1,6 @@
 import { HeadControl } from "./head.js";
 import { PlaylistPlayer, tracks } from "./player.js";
+import { VoiceControl } from "./voice.js";
 
 const byId = (id) => document.getElementById(id);
 const audio = byId("audio");
@@ -21,14 +22,16 @@ const yawReadout = byId("gesture-yaw");
 const skipReadout = byId("skip-count");
 
 let playerOperation = 0;
-let gestureSkips = 0;
+let recognizedSkips = 0;
 let audioStarted = false;
-let cameraPhase = "idle";
+let controlPhase = "idle";
+let mode = "head";
 
 const cameraCopy = {
   idle: ["未开启", "识别在浏览器中运行，画面不会保存。"],
   requesting: ["请求权限", "请允许浏览器使用摄像头。"],
   loading: ["加载模型", "摄像头已开启，正在加载识别模型。"],
+  "video-stalled": ["画面未更新", "摄像头暂时没有新画面。若持续出现，请关闭摄像头再重新开启。"],
   neutral: ["校准 · 1/2", "按照平常的坐姿，把脸放在中央并保持约 1 秒。"],
   direction: ["校准 · 2/2", "缓慢低一点头，再回到原位。这一次只用来校准。"],
   "calibration-no-face": ["等待人脸", "请把脸放回画面中央，再继续校准。"],
@@ -36,10 +39,27 @@ const cameraCopy = {
   ready: ["识别中", "左右摇一次头切下一首，轻点一下头切上一首。"],
   "nod-return": ["点头", "回到原位，切上一首。"],
   "shake-across": ["已检测到一侧", "轻轻转到另一侧，就会切下一首。"],
+  "hand-ready": ["识别中", "拇指向上切下一首，向下切上一首。保持约半秒。"],
+  "hand-hold": ["保持手势", "保持拇指姿势，直到听到歌曲切换。"],
+  "hand-release": ["手势已确认", "先放下手，再做下一次手势。"],
   cooldown: ["稍等片刻", "识别将自动恢复。"],
   "no-face": ["未检测到人脸", "请让摄像头看见你的脸，再回到校准位置。"],
   uncalibrated: ["需要校准", "点击「重新校准」后开始。"],
   error: ["识别不可用", "可以继续用按钮切歌。"],
+};
+
+const idleCopy = {
+  head: "摇头切下一首，点头切上一首。开启摄像头后先校准。",
+  hand: "拇指向上切下一首，拇指向下切上一首。",
+  voice: "麦克风音频在本机识别。说完口令后停顿一下。",
+};
+
+const voiceCopy = {
+  idle: ["未开启", idleCopy.voice],
+  requesting: ["请求权限", "请允许浏览器使用麦克风。"],
+  loading: ["加载模型", "首次加载本地中文模型可能需要十几秒。"],
+  listening: ["正在聆听", "请说「上一首」或「下一首」，说完停顿一下。"],
+  error: ["语音不可用", "可以继续用按钮切歌。"],
 };
 
 function showPlayerFeedback(message, error = false) {
@@ -71,7 +91,7 @@ function renderTrack() {
   renderProgress();
 }
 
-async function operatePlayer(action, source, fromGesture = false) {
+async function operatePlayer(action, source, fromRecognition = false) {
   const operation = ++playerOperation;
   try {
     const pending = action();
@@ -79,9 +99,9 @@ async function operatePlayer(action, source, fromGesture = false) {
     await pending;
     if (operation !== playerOperation) return;
 
-    if (fromGesture) {
-      gestureSkips += 1;
-      skipReadout.textContent = String(gestureSkips);
+    if (fromRecognition) {
+      recognizedSkips += 1;
+      skipReadout.textContent = String(recognizedSkips);
     }
     showPlayerFeedback(audio.paused ? "播放已暂停。" : `${source} · 正在播放《${player.track.title}》`);
   } catch (error) {
@@ -96,42 +116,80 @@ async function operatePlayer(action, source, fromGesture = false) {
   }
 }
 
-function updateCamera({ phase, preview = false, pitch, yaw, message }) {
-  const [label, help] = cameraCopy[phase] ?? cameraCopy.idle;
-  const shownMessage = message || help;
+function updateControl({ phase, preview = false, pitch, yaw, handLabel, confidence, heard, message }) {
+  const isVoice = mode === "voice";
+  const isHead = mode === "head";
+  const copy = isVoice ? voiceCopy : cameraCopy;
+  const [label, help] = copy[phase] ?? copy.idle;
+  const shownMessage = message || (phase === "idle" ? idleCopy[mode] : help);
   if (cameraStatus.textContent !== label) cameraStatus.textContent = label;
   if (cameraHint.textContent !== shownMessage) cameraHint.textContent = shownMessage;
-  cameraStatus.dataset.active = String(preview);
+  cameraStatus.dataset.active = String(preview || phase === "listening");
   cameraHint.dataset.error = String(phase === "error");
   cameraVideo.hidden = !preview;
-  cameraGuide.hidden = !preview;
+  cameraGuide.hidden = !preview || !isHead;
   cameraPlaceholder.hidden = preview;
-  cameraPhase = phase;
+  controlPhase = phase;
 
   const isStarting = phase === "requesting" || phase === "loading";
+  const isRunning = phase !== "idle" && phase !== "error";
+  const inputName = isVoice ? "麦克风" : "摄像头";
   cameraToggle.disabled = phase === "requesting";
-  cameraToggle.textContent = phase === "requesting" ? "等待权限…" : preview ? "关闭摄像头" : "开启摄像头";
-  calibrateButton.disabled = !preview || isStarting;
-  deltaReadout.textContent = Number.isFinite(pitch) ? pitch.toFixed(3) : "—";
-  yawReadout.textContent = Number.isFinite(yaw) ? yaw.toFixed(3) : "—";
+  cameraToggle.textContent = phase === "requesting" ? "等待权限…" : `${isRunning ? "关闭" : "开启"}${inputName}`;
+  calibrateButton.hidden = !isHead;
+  calibrateButton.disabled = !isHead || !preview || isStarting;
+  deltaReadout.textContent = isHead ? (Number.isFinite(pitch) ? pitch.toFixed(3) : "—") : (handLabel || "—");
+  yawReadout.textContent = isHead ? (Number.isFinite(yaw) ? yaw.toFixed(3) : "—") :
+    (Number.isFinite(confidence) ? `${Math.round(confidence * 100)}%` : "—");
+  if (isVoice) {
+    byId("voice-stage").dataset.active = String(phase === "listening");
+    if (heard?.trim()) byId("voice-transcript").textContent = `听到：${heard}`;
+    else if (phase === "idle") byId("voice-transcript").textContent = "听到的话会显示在这里";
+  }
 }
 
-const head = new HeadControl(cameraVideo, {
-  onState: updateCamera,
+function runRecognizedCommand(action, input) {
+  const next = action === "next";
+  const direction = next ? "下一首" : "上一首";
+  lastGesture.textContent = `最近识别：${input} → ${direction}`;
+  if (!audioStarted) {
+    showPlayerFeedback("请先点击「播放」，再使用识别切歌。");
+    return;
+  }
+  const change = next ? () => player.nextTrack() : () => player.previousTrack();
+  void operatePlayer(change, `${input}切${direction}`, true);
+}
+
+const camera = new HeadControl(cameraVideo, {
+  onState: updateControl,
   onGesture: (action) => {
     const next = action === "next";
-    lastGesture.textContent = next ? "最近识别：摇头 → 下一首" : "最近识别：点头 → 上一首";
-    if (!audioStarted) {
-      showPlayerFeedback("请先点击「播放」，再用头势切歌。");
-      return;
-    }
-    if (next) {
-      void operatePlayer(() => player.nextTrack(), "摇头切下一首", true);
-    } else {
-      void operatePlayer(() => player.previousTrack(), "点头切上一首", true);
-    }
+    const signal = mode === "head" ? (next ? "摇头" : "点头") : (next ? "拇指向上" : "拇指向下");
+    runRecognizedCommand(action, signal);
   },
 });
+const voice = new VoiceControl({
+  onState: updateControl,
+  onCommand: (action, phrase) => runRecognizedCommand(action, `语音「${phrase}」`),
+});
+
+function selectMode(nextMode) {
+  if (nextMode === mode) return;
+  if (mode === "voice") voice.stop();
+  else camera.stop();
+  mode = nextMode;
+  const usingVoice = mode === "voice";
+  byId("camera-stage").hidden = usingVoice;
+  byId("voice-stage").hidden = !usingVoice;
+  byId("camera-placeholder-copy").textContent = mode === "head" ? "把脸放在画面中央" : "把手放在画面中央";
+  byId("motion-value-a").hidden = usingVoice;
+  byId("motion-value-b").hidden = usingVoice;
+  byId("measurements").dataset.mode = mode;
+  byId("motion-label-a").textContent = mode === "head" ? "点头偏差" : "手势";
+  byId("motion-label-b").textContent = mode === "head" ? "摇头偏差" : "识别置信度";
+  lastGesture.textContent = "最近识别：—";
+  updateControl({ phase: "idle" });
+}
 
 tracks.forEach((track, index) => {
   const li = document.createElement("li");
@@ -151,20 +209,37 @@ for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "
 audio.addEventListener("playing", () => { audioStarted = true; });
 audio.addEventListener("ended", () => {
   renderProgress();
-  showPlayerFeedback("本曲已播完。摇头或点击「下一首」继续。");
+  showPlayerFeedback("本曲已播完。切换曲目即可继续播放。");
 });
 
 playButton.addEventListener("click", () => void operatePlayer(() => player.toggle(), "手动播放"));
 byId("previous").addEventListener("click", () => void operatePlayer(() => player.previousTrack(), "手动切上一首"));
 byId("next").addEventListener("click", () => void operatePlayer(() => player.nextTrack(), "手动切下一首"));
 cameraToggle.addEventListener("click", () => {
-  if (cameraPhase === "idle" || cameraPhase === "error") {
-    void head.start();
+  if (controlPhase === "idle" || controlPhase === "error") {
+    if (mode === "voice") void voice.start();
+    else void camera.start(mode);
+  } else if (mode === "voice") {
+    voice.stop();
+    updateControl({ phase: "idle" });
   } else {
-    head.stop();
+    camera.stop();
   }
 });
-calibrateButton.addEventListener("click", () => head.recalibrate());
-window.addEventListener("pagehide", () => head.stop());
+for (const option of document.querySelectorAll('input[name="control-mode"]')) {
+  option.addEventListener("change", () => {
+    if (option.checked) selectMode(option.value);
+  });
+}
+calibrateButton.addEventListener("click", () => camera.recalibrate());
+window.addEventListener("pagehide", () => {
+  if (mode === "voice") {
+    voice.stop();
+    updateControl({ phase: "idle" });
+  } else {
+    camera.stop();
+  }
+});
 
 renderTrack();
+updateControl({ phase: "idle" });

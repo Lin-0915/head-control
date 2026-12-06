@@ -12,7 +12,7 @@
     <header class="hero">
       <div>
         <h1>点头电台<span>.</span></h1>
-        <p>左右摇头切下一首，轻点一下头切上一首。</p>
+        <p>用头势、手势或语音切歌。</p>
       </div>
       <div class="brand-glyph" aria-hidden="true">♫</div>
     </header>
@@ -47,16 +47,28 @@
 
       <section class="panel gesture-panel" aria-labelledby="gesture-title">
         <div class="panel-head">
-          <h2 id="gesture-title">头势控制</h2>
+          <h2 id="gesture-title">切歌方式</h2>
           <span id="camera-status" class="camera-status" data-active="false">未开启</span>
         </div>
-        <div class="camera-stage">
+        <div class="mode-options" role="radiogroup" aria-labelledby="gesture-title">
+          <label><input type="radio" name="control-mode" value="head" checked><span>头势</span></label>
+          <label><input type="radio" name="control-mode" value="hand"><span>手势</span></label>
+          <label><input type="radio" name="control-mode" value="voice"><span>语音</span></label>
+        </div>
+        <div class="camera-stage" id="camera-stage">
           <video id="camera-video" muted playsinline hidden></video>
           <div id="camera-placeholder" class="camera-placeholder">
             <div class="frame-icon" aria-hidden="true"><span></span></div>
-            <p>把脸放在画面中央</p>
+            <p id="camera-placeholder-copy">把脸放在画面中央</p>
           </div>
           <div id="camera-guide" class="camera-guide" aria-hidden="true" hidden></div>
+        </div>
+        <div class="camera-stage voice-stage" id="voice-stage" hidden>
+          <div class="voice-instructions">
+            <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <p>说「上一首」或「下一首」</p>
+            <small id="voice-transcript">听到的话会显示在这里</small>
+          </div>
         </div>
         <div class="camera-controls">
           <button id="camera-toggle" class="primary" type="button">开启摄像头</button>
@@ -64,10 +76,10 @@
         </div>
         <p id="camera-hint" class="feedback camera-hint" role="status">识别在浏览器中运行，画面不会保存。</p>
         <p id="last-gesture" class="feedback" role="status">最近识别：—</p>
-        <div class="measurements" aria-label="识别读数">
-          <div><span>点头偏差</span><strong id="gesture-delta">—</strong></div>
-          <div><span>摇头偏差</span><strong id="gesture-yaw">—</strong></div>
-          <div><span>手势切歌</span><strong id="skip-count">0</strong></div>
+        <div class="measurements" id="measurements" aria-label="识别读数">
+          <div id="motion-value-a"><span id="motion-label-a">点头偏差</span><strong id="gesture-delta">—</strong></div>
+          <div id="motion-value-b"><span id="motion-label-b">摇头偏差</span><strong id="gesture-yaw">—</strong></div>
+          <div><span>识别切歌次数</span><strong id="skip-count">0</strong></div>
         </div>
       </section>
     </div>

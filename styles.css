@@ -184,6 +184,22 @@ button:disabled { cursor: default; opacity: .55; }
 
 .camera-status[data-active="true"] { background: #d8f5d1; color: #225532; }
 
+.mode-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 12px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #eef1fa;
+}
+
+.mode-options label { position: relative; cursor: pointer; text-align: center; }
+.mode-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.mode-options span { display: block; padding: 7px 8px; border-radius: 9px; font-size: 14px; font-weight: 650; }
+.mode-options input:checked + span { background: white; color: #2027c6; box-shadow: 0 1px 4px #20316824; }
+.mode-options input:focus-visible + span { outline: 2px solid #5673fc; outline-offset: 1px; }
+
 .camera-stage {
   position: relative;
   display: grid;
@@ -194,6 +210,15 @@ button:disabled { cursor: default; opacity: .55; }
   background: #141c34;
   color: #dfe5ff;
 }
+
+.voice-instructions { display: grid; justify-items: center; gap: 12px; padding: 20px; text-align: center; }
+.voice-instructions p { font-size: 16px; font-weight: 700; }
+.voice-instructions small { min-height: 1.4em; color: #b6c5ec; }
+.voice-bars { display: flex; align-items: center; gap: 5px; height: 40px; }
+.voice-bars i { width: 4px; height: 13px; background: #8e9acb; border-radius: 4px; }
+.voice-bars i:nth-child(2n) { height: 22px; }
+.voice-bars i:nth-child(3) { height: 34px; }
+.voice-stage[data-active="true"] .voice-bars i { background: #cafd85; }
 
 .camera-stage video {
   position: absolute;
@@ -219,6 +244,7 @@ button:disabled { cursor: default; opacity: .55; }
 
 .camera-hint { min-height: 39px; }
 .measurements { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+.measurements[data-mode="voice"] { grid-template-columns: 1fr; }
 .measurements div { display: grid; gap: 5px; padding: 10px; background: #f3f5fc; border-radius: 10px; }
 .measurements span { font-size: 12px; color: #4d5a78; }
 .measurements strong { font-size: 17px; }
