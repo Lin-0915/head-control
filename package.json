@@ -8,6 +8,9 @@
     "start": "electron .",
     "dist:win": "node desktop/check-assets.cjs && electron-builder --win nsis --x64 --publish never"
   },
+  "dependencies": {
+    "NeteaseCloudMusicApi": "4.34.1"
+  },
   "devDependencies": {
     "electron": "45.6.1",
     "electron-builder": "26.18.0"
@@ -19,6 +22,8 @@
     "npmRebuild": false,
     "files": [
       "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "desktop/netease.cjs",
       "index.html",
       "styles.css",
       "*.js",

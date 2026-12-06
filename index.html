@@ -22,9 +22,14 @@
     <main class="main">
       <header class="topbar">
         <span id="view-name">本地音乐</span>
+        <form class="online-search" id="netease-search" role="search" aria-label="搜索网易云音乐" hidden>
+          <input type="search" name="keywords" aria-label="搜索网易云音乐" placeholder="搜索网易云歌曲" maxlength="80" required>
+          <button type="submit" aria-label="搜索">搜索</button>
+        </form>
         <button id="input-shortcut" type="button" data-view-target="controls" aria-label="打开识别控制">
           <span class="status-dot" aria-hidden="true"></span><span id="input-summary">头势 · 未开启</span>
         </button>
+        <button id="netease-account" class="account-button" type="button" hidden><span aria-hidden="true" class="account-mark">♫</span><span id="netease-account-name">登录网易云</span></button>
       </header>
 
       <div class="content">
@@ -71,6 +76,12 @@
           </header>
           <p id="favorite-empty" class="empty-state">在播放栏点「收藏」，歌曲就会出现在这里。</p>
           <ul id="favorite-list" class="track-list" aria-label="收藏的歌曲"></ul>
+        </section>
+
+        <section class="view" id="search-view" aria-labelledby="search-title" hidden>
+          <header class="view-heading"><h1 id="search-title">搜索结果</h1><p id="search-status" role="status"></p></header>
+          <div class="list-columns online-columns" aria-hidden="true"><span>歌曲</span><span>专辑</span><span></span><span></span></div>
+          <ol id="search-results" class="track-list" aria-label="网易云歌曲"></ol>
         </section>
 
         <section class="view controls-view" id="controls-view" aria-labelledby="gesture-title" hidden>
@@ -129,7 +140,7 @@
         <header>
           <div>
             <h2 id="queue-title">待播列表</h2>
-            <p><span id="queue-count">0</span> 首待播</p>
+            <p><span id="queue-count">0</span> 首歌曲 · <span id="queue-mode">列表循环</span></p>
           </div>
           <button class="icon-button close-queue" type="button" id="close-queue" aria-label="关闭待播列表">×</button>
         </header>
@@ -174,6 +185,16 @@
       <p id="player-feedback" class="dock-feedback" role="status">点击播放开始。</p>
     </footer>
   </div>
+  <dialog class="account-dialog" id="netease-dialog" aria-labelledby="netease-dialog-title">
+    <header>
+      <h2 id="netease-dialog-title">登录网易云音乐</h2>
+      <form method="dialog"><button type="submit" class="icon-button" aria-label="关闭登录窗口">×</button></form>
+    </header>
+    <img id="netease-qr" width="208" height="208" alt="网易云登录二维码" hidden>
+    <p id="netease-login-status" role="status"></p>
+    <button id="netease-refresh" class="secondary" type="button">刷新二维码</button>
+    <button id="netease-logout" class="secondary" type="button" hidden>退出登录</button>
+  </dialog>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

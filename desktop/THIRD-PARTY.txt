@@ -13,4 +13,7 @@ https://github.com/ccoreilly/vosk-browser
 Vosk Mandarin 模型 vosk-model-small-cn-0.22，Apache License 2.0
 https://alphacephei.com/vosk/models
 
+NeteaseCloudMusicApi 4.34.1，MIT License
+https://www.npmjs.com/package/NeteaseCloudMusicApi
+
 Apache License 2.0 正文见同目录的 Apache-2.0.txt。Electron 和 Chromium 的许可说明随运行时一同分发。

@@ -2,10 +2,11 @@ import { HeadControl } from "./head.js";
 import { PlaylistPlayer, tracks } from "./player.js";
 import { VoiceControl } from "./voice.js";
 import { setQueueOpen, showView } from "./views.js";
+import { setupNetease } from "./netease-view.js";
 
 const byId = (id) => document.getElementById(id);
 const audio = byId("audio");
-const player = new PlaylistPlayer(audio);
+const player = new PlaylistPlayer(audio, (id) => window.netease.resolve(id));
 const playButton = byId("play");
 const playerFeedback = byId("player-feedback");
 const trackList = byId("track-list");
@@ -95,26 +96,30 @@ function renderProgress() {
 
 function renderSettings() {
   playMode.value = player.playMode;
+  byId("queue-mode").textContent = player.playMode === "repeat-one" ? "单曲循环" : "列表循环";
   volume.value = Math.round(audio.volume * 100);
   volume.style.setProperty("--fill", `${volume.value}%`);
   byId("volume-level").textContent = `${volume.value}%`;
 }
 
 function renderTrack() {
-  byId("cover").dataset.track = String(player.index);
-  byId("dock-cover").dataset.track = String(player.index);
+  const online = player.list !== tracks;
+  byId("cover").dataset.track = online ? "online" : String(player.index);
+  byId("dock-cover").dataset.track = online ? "online" : String(player.index);
   byId("track-name").textContent = player.track.title;
-  byId("track-style").textContent = player.track.style;
+  const description = player.trial ? `${player.track.style} · 试听` : player.track.style;
+  byId("track-style").textContent = description;
   byId("playing-title").textContent = player.track.title;
-  byId("playing-style").textContent = player.track.style;
-  byId("track-index").textContent = `${String(player.index + 1).padStart(2, "0")} / ${String(tracks.length).padStart(2, "0")}`;
+  byId("playing-style").textContent = description;
+  byId("track-index").textContent = `${online ? "网易云 · " : ""}${String(player.index + 1).padStart(2, "0")} / ${String(player.list.length).padStart(2, "0")}`;
   for (const button of document.querySelectorAll("[data-track-index]")) {
-    button.setAttribute("aria-current", String(player.index === Number(button.dataset.trackIndex)));
+    button.setAttribute("aria-current", String(!online && player.index === Number(button.dataset.trackIndex)));
   }
   const favorite = player.favorites.has(player.track.path);
+  favoriteButton.disabled = online;
   favoriteButton.setAttribute("aria-pressed", String(favorite));
   favoriteButton.textContent = favorite ? "♥" : "♡";
-  favoriteButton.title = favorite ? "取消收藏" : "收藏当前歌曲";
+  favoriteButton.title = online ? "网易云收藏未接通" : (favorite ? "取消收藏" : "收藏当前歌曲");
   renderProgress();
 }
 
@@ -171,13 +176,16 @@ function renderFavorites() {
 }
 
 function renderQueue() {
-  const items = player.queue.map(({ index }) => {
+  const items = player.queue.map((entry) => {
     const item = document.createElement("li");
-    const title = tracks[index].title;
+    const title = entry.track.title;
     item.className = "queue-item";
-    const label = document.createElement("span");
+    const label = document.createElement("button");
+    label.type = "button";
     label.className = "track-pick";
-    label.append(artwork(index), document.createTextNode(title));
+    label.setAttribute("aria-label", `播放待播《${title}》`);
+    label.append(artwork(entry.track.path ? entry.index : "online"), document.createTextNode(title));
+    label.addEventListener("click", () => void runPlayerCommand("select-queued", "待播列表", { value: entry }));
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "icon-button";
@@ -185,7 +193,7 @@ function renderQueue() {
     remove.title = "移出待播";
     remove.setAttribute("aria-label", `从待播列表移除《${title}》`);
     remove.addEventListener("click", () => {
-      player.execute("dequeue", index);
+      player.execute("dequeue", entry);
       renderQueue();
       (queueList.querySelector("button") ?? byId("close-queue")).focus();
       showPlayerFeedback(`已将《${title}》移出待播列表。`);
@@ -196,18 +204,30 @@ function renderQueue() {
   queueList.replaceChildren(...items);
   byId("queue-count").textContent = items.length;
   byId("queue-empty").hidden = items.length > 0;
+  renderQueueSelection();
 }
 
-function enqueueTrack(index) {
-  const title = tracks[index].title;
-  const alreadyQueued = player.queue.some((entry) => entry.index === index);
-  player.execute("enqueue", index);
+function renderQueueSelection() {
+  const active = player.queue.indexOf(player.queueEntry);
+  queueList.querySelectorAll(".track-pick").forEach((button, index) => {
+    button.setAttribute("aria-current", String(index === active));
+  });
+}
+
+function enqueueTrack(index, list = tracks) {
+  const title = list[index].title;
+  const queueLength = player.queue.length;
+  player.execute("enqueue", { index, list });
   renderQueue();
   setQueueOpen(true);
-  showPlayerFeedback(alreadyQueued ? `《${title}》已在待播列表中。` : `已将《${title}》加入待播列表。`);
+  showPlayerFeedback(queueLength === player.queue.length ? `《${title}》已在待播列表中。` : `已将《${title}》加入待播列表。`);
 }
 
 function setFavorite(saved) {
+  if (player.list !== tracks) {
+    showPlayerFeedback("网易云收藏尚未接通。", true);
+    return;
+  }
   player.execute(saved ? "favorite" : "unfavorite", player.index);
   renderFavorites();
   renderTrack();
@@ -225,33 +245,42 @@ function setPlayMode(value) {
 }
 
 function playLibrary(source) {
-  if (player.index === 0) player.execute("seek", 0);
+  if (player.list === tracks && player.index === 0) player.execute("seek", 0);
   void runPlayerCommand("select", source, { value: 0 });
 }
 
 async function runPlayerCommand(command, source, { value, fromRecognition = false } = {}) {
   const operation = ++playerOperation;
   const queue = player.queue;
+  const queueEntry = player.queueEntry;
   try {
     const pending = player.execute(command, value);
     renderTrack();
-    await pending;
-    if (operation !== playerOperation) return;
+    const completed = await pending;
+    if (operation !== playerOperation || completed === false) return false;
+    renderTrack();
 
     if (fromRecognition) {
       recognizedSkips += 1;
       skipReadout.textContent = String(recognizedSkips);
     }
     showPlayerFeedback(audio.paused ? "播放已暂停。" : `${source} · 正在播放《${player.track.title}》`);
+    return true;
   } catch (error) {
-    if (operation !== playerOperation) return;
-    if (error.name === "NotAllowedError") {
+    if (operation !== playerOperation) return false;
+    if (error.catalogError) {
+      if (error.catalogError === "login-required") neteaseView?.signedOut();
+      const messages = { "login-required": "请重新登录网易云账号。", unplayable: "当前账号无法播放这首网易云歌曲。" };
+      showPlayerFeedback(messages[error.catalogError] ?? "获取网易云音源失败，请稍后重试。", true);
+    } else if (error.name === "NotAllowedError") {
       showPlayerFeedback("浏览器暂停了播放，请点击「播放」继续。", true);
     } else {
       showPlayerFeedback("无法播放当前音频，请检查音频文件或手动选择其他曲目。", true);
     }
+    return false;
   } finally {
     if (queue !== player.queue) renderQueue();
+    else if (queueEntry !== player.queueEntry) renderQueueSelection();
     if (operation === playerOperation) renderProgress();
   }
 }
@@ -346,7 +375,7 @@ function runVoiceCommand({ command, value, label }, phrase) {
       setFavorite(command === "favorite");
       break;
     case "enqueue":
-      enqueueTrack(player.index);
+      enqueueTrack(player.index, player.list);
       break;
     case "queue-open":
     case "queue-close":
@@ -454,3 +483,14 @@ renderSettings();
 renderFavorites();
 renderQueue();
 updateControl({ phase: "idle" });
+
+const neteaseView = setupNetease({
+  play: (list, index) => runPlayerCommand("select-online", "网易云", { value: { list, index } }),
+  enqueue: (list, index) => enqueueTrack(index, list),
+  onSignedOut: () => {
+    playerOperation += 1;
+    player.execute("disconnect-online");
+    renderTrack();
+    renderQueue();
+  },
+});

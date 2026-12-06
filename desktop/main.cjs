@@ -1,12 +1,13 @@
-const { app, BrowserWindow, net, protocol, session } = require("electron");
+const { app, BrowserWindow, ipcMain, net, protocol, safeStorage, session } = require("electron");
 const { readFile } = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { createNetease, createSessionStore } = require("./netease.cjs");
 
 const scheme = "nodradio";
 const appUrl = `${scheme}://player/index.html`;
 const webFiles = new Set([
-  "index.html", "styles.css", "main.js", "views.js", "player.js", "gestures.js", "head.js",
+  "index.html", "styles.css", "main.js", "views.js", "player.js", "netease-view.js", "gestures.js", "head.js",
   "hand.js", "hand-tracker.js", "hand-worker.js", "vision.js", "voice.js", "voice-capture.js", "voice-commands.js",
 ]);
 const assetDirectories = new Set(["media", "vendor"]);
@@ -72,7 +73,12 @@ function createWindow() {
     minHeight: 540,
     backgroundColor: "#eef0f5",
     autoHideMenuBar: true,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, "preload.cjs"),
+    },
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => event.preventDefault());
@@ -81,6 +87,16 @@ function createWindow() {
 
 app.whenReady().then(() => {
   protocol.handle(scheme, servePlayer);
+  const netease = createNetease({
+    getApi: () => require("NeteaseCloudMusicApi"),
+    store: createSessionStore(app.getPath("userData"), safeStorage),
+  });
+  for (const [action, handler] of Object.entries(netease)) {
+    ipcMain.handle(`netease:${action}`, (event, value) => {
+      if (event.senderFrame?.url !== appUrl) return { error: "unavailable" };
+      return handler(value);
+    });
+  }
   session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) =>
     permission === "media" && isPlayerUrl(contents?.getURL()) &&
     isPlayerUrl(details.requestingUrl || origin));

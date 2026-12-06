@@ -2,6 +2,7 @@ const viewNames = {
   library: "本地音乐",
   playing: "正在播放",
   favorites: "我的收藏",
+  search: "搜索结果",
   controls: "识别控制",
 };
 

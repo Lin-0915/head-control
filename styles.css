@@ -76,6 +76,29 @@ button { color: inherit; }
   background: #fbfaff;
 }
 #view-name { font-size: 14px; font-weight: 680; }
+.online-search {
+  display: flex;
+  align-items: center;
+  max-width: 390px;
+  min-width: 0;
+  flex: 1;
+  margin-right: auto;
+  border: 1px solid #dfd5f1;
+  border-radius: 9px;
+  background: var(--paper);
+}
+.online-search input { min-width: 0; min-height: 34px; flex: 1; padding: 5px 9px; border: 0; border-radius: 9px; background: transparent; color: inherit; font-size: 13px; }
+.online-search button { margin-right: 3px; padding: 5px 7px; border: 0; border-radius: 6px; background: #eee7fd; color: #5027a5; font-size: 12px; }
+.account-button { display: flex; align-items: center; gap: 5px; max-width: 148px; padding: 3px 6px; border: 0; border-radius: 8px; background: transparent; }
+.account-button:hover { background: var(--accent-wash); }
+#netease-account-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.account-mark { display: grid; flex-shrink: 0; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #e7ddfb; color: #613caa; }
+.account-dialog { width: min(335px, 90vw); padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); color: inherit; box-shadow: 0 12px 42px #25194140; }
+.account-dialog::backdrop { background: #21172d66; }
+.account-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.account-dialog h2 { font-size: 19px; }
+.account-dialog img { display: block; width: min(100%, 208px); height: auto; margin: 8px auto; }
+.account-dialog p { min-height: 22px; margin: 8px 0; color: var(--muted); font-size: 14px; }
 #input-shortcut {
   display: inline-flex;
   align-items: center;
@@ -150,6 +173,7 @@ button { color: inherit; }
   --album-bg: radial-gradient(ellipse at 23% 28%, #608c9b, transparent 62%), linear-gradient(145deg,#193d57,#132d5c 68%,#10172e);
   --album-line: #a6f3ec;
 }
+.artwork[data-track="online"] { --album-bg: linear-gradient(142deg,#aa81f3,#532695 68%,#26113d); --album-line: #f0d9ff; }
 .artwork::before, .artwork::after { position: absolute; content: ""; }
 .artwork::before {
   inset: 12% -29% -5% 25%;
@@ -204,6 +228,10 @@ button { color: inherit; }
   line-height: 1;
 }
 .empty-state { margin-top: 10px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.online-columns, .online-row { grid-template-columns: minmax(100px, 1.5fr) minmax(75px, 1fr) auto 36px; }
+.online-columns { grid-template-columns: minmax(100px, 1.5fr) minmax(75px, 1fr) 54px 36px; }
+.online-description { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.online-description small { color: var(--muted); font-size: 12px; }
 
 .playing-view {
   display: grid;
@@ -241,7 +269,8 @@ button { color: inherit; }
 .queue-drawer header { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
 .queue-drawer header p { margin-top: 4px; color: var(--muted); font-size: 12px; }
 .queue-item { display: flex; align-items: center; gap: 9px; min-height: 56px; margin-top: 4px; padding: 5px; border-radius: 8px; }
-.queue-item .track-pick { flex: 1; }
+.queue-item .track-pick { flex: 1; padding: 3px; border-radius: 7px; }
+.queue-item .track-pick:hover, .queue-item .track-pick[aria-current="true"] { background: var(--accent-wash); }
 .queue-item > button:last-child { flex: 0 0 34px; }
 
 .player-dock { z-index: 3; grid-column: 1 / -1; padding: 6px 20px 5px; border-top: 1px solid var(--line); background: #fff; box-shadow: 0 -4px 19px #2c1e3e0a; }
@@ -329,6 +358,8 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 0; bo
   .navigation button { justify-content: center; gap: 0; padding: 6px 2px; font-size: 12px; }
   .navigation button span { display: none; }
   .topbar { flex-basis: 42px; }
+  .topbar:has(.online-search:not([hidden])) { gap: 5px; padding-inline: 8px; }
+  .topbar:has(.online-search:not([hidden])) #view-name, .topbar:has(.online-search:not([hidden])) #input-shortcut { display: none; }
   .queue-drawer { top: 42px; }
   .library-banner { min-height: 174px; padding: 16px; }
   .cover-stack { right: 11%; width: clamp(85px, 21vw, 130px); }
@@ -353,4 +384,6 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 0; bo
   .track-genre, .list-columns span:nth-child(3) { display: none; }
   .list-columns, .track-row[data-numbered="true"] { grid-template-columns: 23px minmax(100px, 1fr) 34px; }
   .track-row { grid-template-columns: minmax(100px, 1fr) 34px; }
+  .online-columns, .online-row { grid-template-columns: minmax(100px, 1fr) 54px 34px; }
+  .online-columns span:nth-child(2) { display: none; }
 }
