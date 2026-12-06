@@ -96,7 +96,7 @@
             <div class="camera-stage voice-stage" id="voice-stage" hidden>
               <div class="voice-instructions">
                 <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-                <p>说「上一首」或「下一首」</p>
+                <p>试说「下一首」或「暂停播放」</p>
                 <small id="voice-transcript">听到的话会显示在这里</small>
               </div>
             </div>
@@ -106,6 +106,16 @@
             </div>
             <p id="camera-hint" class="feedback" role="status"></p>
             <p id="last-gesture" class="feedback" role="status">最近识别：—</p>
+            <details id="voice-help" class="voice-help" hidden>
+              <summary>支持的语音口令</summary>
+              <dl>
+                <dt>播放</dt><dd>上一首、下一首、暂停播放、继续播放、播放全部、播放云层、播放晨光、播放夜行</dd>
+                <dt>音量与进度</dt><dd>音量大一点、音量小一点、静音、音量一半、快进五秒、往回五秒</dd>
+                <dt>播放顺序</dt><dd>单曲循环、随机播放、顺序播放</dd>
+                <dt>收藏与待播</dt><dd>收藏这首、取消收藏、加入待播、打开待播列表、关闭待播列表</dd>
+                <dt>页面</dt><dd>打开正在播放、打开我的收藏、打开本地音乐、打开识别控制</dd>
+              </dl>
+            </details>
             <div class="measurements" id="measurements" aria-label="识别读数">
               <div id="motion-value-a"><span id="motion-label-a">点头偏差</span><strong id="gesture-delta">—</strong></div>
               <div id="motion-value-b"><span id="motion-label-b">摇头偏差</span><strong id="gesture-yaw">—</strong></div>

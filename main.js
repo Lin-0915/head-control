@@ -1,7 +1,7 @@
 import { HeadControl } from "./head.js";
 import { PlaylistPlayer, tracks } from "./player.js";
 import { VoiceControl } from "./voice.js";
-import { setQueueOpen } from "./views.js";
+import { setQueueOpen, showView } from "./views.js";
 
 const byId = (id) => document.getElementById(id);
 const audio = byId("audio");
@@ -65,7 +65,7 @@ const voiceCopy = {
   idle: ["未开启", idleCopy.voice],
   requesting: ["请求权限", "请允许使用麦克风。"],
   loading: ["加载模型", "首次加载本地中文模型可能需要十几秒。"],
-  listening: ["正在聆听", "请说「上一首」或「下一首」，说完停顿一下。"],
+  listening: ["正在聆听", "说出一条口令，然后停顿一下。"],
   error: ["语音不可用", "可以继续用按钮切歌。"],
 };
 
@@ -207,6 +207,28 @@ function enqueueTrack(index) {
   showPlayerFeedback(alreadyQueued ? `《${title}》已在待播列表中。` : `已将《${title}》加入待播列表。`);
 }
 
+function setFavorite(saved) {
+  player.execute(saved ? "favorite" : "unfavorite", player.index);
+  renderFavorites();
+  renderTrack();
+  showPlayerFeedback(saved ? `已收藏《${player.track.title}》。` : `已取消收藏《${player.track.title}》。`);
+}
+
+function setVolume(value) {
+  player.execute("volume", value);
+  renderSettings();
+}
+
+function setPlayMode(value) {
+  player.execute("play-mode", value);
+  renderSettings();
+}
+
+function playLibrary(source) {
+  if (player.index === 0) player.execute("seek", 0);
+  void runPlayerCommand("select", source, { value: 0 });
+}
+
 async function runPlayerCommand(command, source, { value, fromRecognition = false } = {}) {
   const operation = ++playerOperation;
   const queue = player.queue;
@@ -288,6 +310,64 @@ function runRecognizedCommand(action, input) {
   void runPlayerCommand(action, `${input}切${direction}`, { fromRecognition: true });
 }
 
+function runVoiceCommand({ command, value, label }, phrase) {
+  const source = `语音「${phrase}」`;
+  if (command === "next" || command === "previous") {
+    runRecognizedCommand(command, source);
+    return;
+  }
+
+  showRecognition(`最近识别：${source} → ${label}`);
+  switch (command) {
+    case "play":
+    case "pause":
+      void runPlayerCommand(command, source);
+      break;
+    case "volume-change":
+    case "volume":
+      setVolume(command === "volume-change" ? audio.volume + value : value);
+      showPlayerFeedback(`${source} · 音量 ${volume.value}%`);
+      break;
+    case "seek-relative":
+      if (progress.disabled) {
+        showPlayerFeedback("音频还在加载，暂时无法调整进度。");
+        break;
+      }
+      player.execute("seek", audio.currentTime + value);
+      renderProgress();
+      showPlayerFeedback(`${source} · 播放位置 ${formatTime(audio.currentTime)}`);
+      break;
+    case "play-mode":
+      setPlayMode(value);
+      showPlayerFeedback(`${source} · 已切换为${label}`);
+      break;
+    case "favorite":
+    case "unfavorite":
+      setFavorite(command === "favorite");
+      break;
+    case "enqueue":
+      enqueueTrack(player.index);
+      break;
+    case "queue-open":
+    case "queue-close":
+      setQueueOpen(command === "queue-open");
+      showPlayerFeedback(label);
+      break;
+    case "view":
+      showView(value);
+      showPlayerFeedback(label);
+      break;
+    case "play-library":
+      playLibrary(source);
+      break;
+    case "play-title": {
+      const index = tracks.findIndex((track) => track.title === value);
+      if (index !== -1) void runPlayerCommand("select", source, { value: index });
+      break;
+    }
+  }
+}
+
 const camera = new HeadControl(cameraVideo, {
   onState: updateControl,
   onGesture: (action) => {
@@ -298,7 +378,7 @@ const camera = new HeadControl(cameraVideo, {
 });
 const voice = new VoiceControl({
   onState: updateControl,
-  onCommand: (action, phrase) => runRecognizedCommand(action, `语音「${phrase}」`),
+  onCommand: runVoiceCommand,
 });
 
 function selectMode(nextMode) {
@@ -309,6 +389,7 @@ function selectMode(nextMode) {
   const usingVoice = mode === "voice";
   byId("camera-stage").hidden = usingVoice;
   byId("voice-stage").hidden = !usingVoice;
+  byId("voice-help").hidden = !usingVoice;
   byId("camera-placeholder-copy").textContent = mode === "head" ? "把脸放在画面中央" : "把手放在画面中央";
   byId("motion-value-a").hidden = usingVoice;
   byId("motion-value-b").hidden = usingVoice;
@@ -330,27 +411,17 @@ audio.addEventListener("ended", () => void runPlayerCommand("ended", "自动播�
 audio.addEventListener("volumechange", renderSettings);
 
 playButton.addEventListener("click", () => void runPlayerCommand("toggle", "手动播放"));
-byId("play-library").addEventListener("click", () => {
-  if (player.index === 0) player.execute("seek", 0);
-  void runPlayerCommand("select", "播放全部", { value: 0 });
-});
+byId("play-library").addEventListener("click", () => playLibrary("播放全部"));
 byId("previous").addEventListener("click", () => void runPlayerCommand("previous", "手动切上一首"));
 byId("next").addEventListener("click", () => void runPlayerCommand("next", "手动切下一首"));
 progress.addEventListener("input", () => {
   player.execute("seek", progress.valueAsNumber);
   renderProgress();
 });
-volume.addEventListener("input", () => {
-  player.execute("volume", volume.valueAsNumber / 100);
-  renderSettings();
-});
-playMode.addEventListener("change", () => player.execute("play-mode", playMode.value));
+volume.addEventListener("input", () => setVolume(volume.valueAsNumber / 100));
+playMode.addEventListener("change", () => setPlayMode(playMode.value));
 favoriteButton.addEventListener("click", () => {
-  const saved = player.favorites.has(player.track.path);
-  player.execute(saved ? "unfavorite" : "favorite", player.index);
-  renderFavorites();
-  renderTrack();
-  showPlayerFeedback(saved ? `已取消收藏《${player.track.title}》。` : `已收藏《${player.track.title}》。`);
+  setFavorite(!player.favorites.has(player.track.path));
 });
 cameraToggle.addEventListener("click", () => {
   if (controlPhase === "idle" || controlPhase === "error") {

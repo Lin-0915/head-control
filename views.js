@@ -17,7 +17,7 @@ export function setQueueOpen(open) {
   if (restoreFocus) queueToggle.focus();
 }
 
-function showView(view) {
+export function showView(view) {
   for (const name of Object.keys(viewNames)) byId(`${name}-view`).hidden = name !== view;
   byId("view-name").textContent = viewNames[view];
   for (const button of document.querySelectorAll(".navigation [data-view-target]")) {

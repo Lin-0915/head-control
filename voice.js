@@ -1,17 +1,8 @@
+import { matchVoiceCommand, voiceGrammar } from "./voice-commands.js";
+
 const ENGINE = new URL("./vendor/vosk.js", import.meta.url);
 const MODEL = new URL("./vendor/voice-cn.tar.gz", import.meta.url);
 const PROCESSOR = new URL("./voice-capture.js", import.meta.url);
-const COMMANDS = {
-  下一首: "next",
-  上一首: "previous",
-  下一曲: "next",
-  上一曲: "previous",
-};
-const GRAMMAR = JSON.stringify([
-  "下一首", "下 一首", "下一 首", "下 一 首",
-  "上一首", "上 一首", "上一 首", "上 一 首",
-  "下一曲", "下 一 曲", "上一曲", "上 一 曲", "[unk]",
-]);
 
 let library;
 
@@ -66,7 +57,7 @@ export class VoiceControl {
     this.onState({ phase: "requesting" });
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext) {
-        throw new Error("当前浏览器无法使用麦克风，请用 Edge 或 Chrome 打开本地页面。");
+        throw new Error("当前环境无法使用麦克风，请检查设备和应用权限。");
       }
       const context = new AudioContext({ sampleRate: 16000 });
       session.context = context;
@@ -94,7 +85,7 @@ export class VoiceControl {
       await context.audioWorklet.addModule(PROCESSOR.href);
       if (this.session !== session) return;
 
-      const recognizer = new session.model.KaldiRecognizer(context.sampleRate, GRAMMAR);
+      const recognizer = new session.model.KaldiRecognizer(context.sampleRate, voiceGrammar);
       recognizer.on("error", () => this.fail(session, "语音识别已中断，请重新开启。"));
       recognizer.on("partialresult", ({ result }) => {
         if (this.session === session) {
@@ -104,13 +95,12 @@ export class VoiceControl {
       recognizer.on("result", ({ result }) => {
         if (this.session !== session) return;
         const heard = result?.text || "";
-        const phrase = heard.replace(/[\s，。！、,.!？?]/g, "");
-        const action = Object.hasOwn(COMMANDS, phrase) ? COMMANDS[phrase] : null;
+        const action = matchVoiceCommand(heard);
         this.onState({ phase: "listening", heard });
         const now = performance.now();
         if (action && now - session.lastCommandAt >= 850) {
           session.lastCommandAt = now;
-          this.onCommand(action, phrase);
+          this.onCommand(action, heard.replace(/\s/g, ""));
         }
       });
 
