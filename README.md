@@ -8,10 +8,10 @@
 
 ```powershell
 python .\prepare_inputs.py
-python -m http.server 8765 --bind 127.0.0.1
+python .\serve_demo.py
 ```
 
-用 Edge 或 Chrome 打开 [本地页面](http://127.0.0.1:8765/)。先点击「播放」，然后选择切歌方式，开启相应的摄像头或麦克风。
+用 Edge 或 Chrome 打开 [本地页面](http://127.0.0.1:8766/)。先点击「播放」，然后选择切歌方式，开启相应的摄像头或麦克风。
 
 | 模式 | 上一首 | 下一首 | 使用方式 |
 | --- | --- | --- | --- |
@@ -19,7 +19,11 @@ python -m http.server 8765 --bind 127.0.0.1
 | 手势 | 拇指向下 | 拇指向上 | 保持约半秒，切歌后放下手再做下一次 |
 | 语音 | 说「上一首」 | 说「下一首」 | 开启麦克风，看到「正在聆听」后说口令，再停顿一下 |
 
-三段音轨是仓库内的原创合成样例。曲目结束后会停在当前曲目，等待下一次主动切换。
+## 本地播放器
+
+三段音轨是仓库内的原创合成样例。顺序播放在最后一首结束后回到第一首。随机播放会选另一首，点「上一首」可回到本轮随机播放中听过的上一首。单曲循环在自然播完时重播当前曲目，仍可主动切换曲目。
+
+点「收藏当前歌曲」后，收藏列表会自动展开。点「加入待播」后，当前歌曲会出现在待播列表中。待播歌曲优先用于主动切下一首，以及顺序或随机模式下的自动续播。歌曲开始播放后才从待播列表移除。刷新页面会保留收藏、音量和播放顺序。
 
 ## 提前准备离线演示
 
@@ -29,6 +33,10 @@ python -m http.server 8765 --bind 127.0.0.1
 
 | 操作 | 预期 |
 | --- | --- |
+| 播放后暂停，拖动播放进度再继续 | 音频从标记的新位置继续 |
+| 收藏当前歌曲，调整音量和播放顺序，再刷新页面 | 收藏列表、音量和播放顺序均保留 |
+| 同一首歌曲连续点两次「加入待播」 | 待播列表仅出现一条，切到它后从列表消失 |
+| 开启单曲循环后等待播完，再点「下一首」 | 播完时先重播，主动操作时切换曲目 |
 | 点击「上一首」或「下一首」 | 歌名和音频向对应方向切换 |
 | 左右摇一次头 | 转到另一侧时切下一首，识别切歌计数加一 |
 | 点一下头并回正 | 切上一首，识别切歌计数加一 |
@@ -42,10 +50,27 @@ python -m http.server 8765 --bind 127.0.0.1
 
 ## 代码
 
-- `player.js` 管理本地歌单和播放。
+- `player.js` 处理播放命令、播放顺序、本地收藏和待播。
+- `serve_demo.py` 提供本地页面和支持拖动进度的音频服务。
 - `gestures.js` 区分点头和摇头，输出上一首或下一首事件。
 - `head.js` 管理摄像头和头势校准，`hand.js` 管理拇指手势的持续时间和去重。手势识别优先交给 `hand-worker.js` 在后台处理，摄像头预览独立更新。
 - `voice.js` 与 `voice-capture.js` 在浏览器本地识别语音口令。
 - `main.js` 切换识别模式，将方向指令连到播放器。
+
+## 演示基线和外部依赖
+
+`demo-baseline-2026-12-06` 标记了 `develop` 上的原始三模态 Demo。头势的点头和摇头已用实体摄像头验收，手势的两种拇指动作有现场反馈。新版在 Edge 中使用虚拟摄像头和麦克风，在阻断外部请求的情况下加载三个识别模型，并通过注入识别事件检查了六种切歌触发。
+
+| 能力 | 当前进度 |
+| --- | --- |
+| 网易云个人授权 | 官方 CLI 文档提供个人入驻、应用凭据和账号授权流程。待个人应用开通后验证。 |
+| 网易云歌单读取 | 官方 CLI 有歌单查看功能。待使用授权账号读取一份歌单。 |
+| 网易云应用内播放 | 官方 CLI 提供播控。自建播放器所需的音源访问权限仍待确认。 |
+| 网易云红心写入 | 待确认个人应用能否写入账号的红心收藏。 |
+| 小米 14 前摄 | 当前开发环境缺少 Android SDK，待构建 APK 后用前摄验收头势和手势。 |
+| 小米 14 麦克风 | 待在 APK 中验证权限授予、拒绝和中文口令识别。 |
+| 小米 14 离线模型 | 待在飞行模式下验证 MediaPipe 和 Vosk 模型能从 APK 本地资源加载。 |
+
+[网易云官方 CLI 说明](https://github.com/NetEase/skills/blob/master/netease-music-cli/SKILL.md) · [Capacitor 环境要求](https://capacitorjs.com/docs/getting-started/environment-setup#android-requirements)
 
 参考 [MediaPipe Face Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker?tab=Web)、[Gesture Recognizer](https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer?tab=Web)、[Camerastein 的头部几何比例实现](https://github.com/andyed/camerastein/blob/main/js/tasks-vision/face-feature-channel.js)、[Vosk Browser](https://github.com/ccoreilly/vosk-browser) 和 [Vosk 中文模型](https://alphacephei.com/vosk/models)。

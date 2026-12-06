@@ -9,6 +9,11 @@ const playButton = byId("play");
 const playerFeedback = byId("player-feedback");
 const trackList = byId("track-list");
 const progress = byId("progress");
+const volume = byId("volume");
+const playMode = byId("play-mode");
+const favoriteButton = byId("favorite");
+const favoriteList = byId("favorite-list");
+const queueList = byId("queue-list");
 const cameraVideo = byId("camera-video");
 const cameraToggle = byId("camera-toggle");
 const cameraStatus = byId("camera-status");
@@ -75,9 +80,17 @@ function formatTime(seconds) {
 function renderProgress() {
   byId("elapsed").textContent = formatTime(audio.currentTime);
   byId("duration").textContent = formatTime(audio.duration);
-  progress.max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1;
+  const canSeek = Number.isFinite(audio.duration) && audio.duration > 0;
+  progress.disabled = !canSeek;
+  progress.max = canSeek ? audio.duration : 1;
   progress.value = audio.currentTime;
   playButton.textContent = audio.paused ? "播放" : "暂停";
+}
+
+function renderSettings() {
+  playMode.value = player.playMode;
+  volume.value = Math.round(audio.volume * 100);
+  byId("volume-level").textContent = `${volume.value}%`;
 }
 
 function renderTrack() {
@@ -85,16 +98,69 @@ function renderTrack() {
   byId("track-name").textContent = player.track.title;
   byId("track-style").textContent = player.track.style;
   byId("track-index").textContent = `${String(player.index + 1).padStart(2, "0")} / ${String(tracks.length).padStart(2, "0")}`;
-  Array.from(trackList.querySelectorAll("button")).forEach((button, index) => {
-    button.setAttribute("aria-current", String(player.index === index));
-  });
+  for (const button of document.querySelectorAll("[data-track-index]")) {
+    button.setAttribute("aria-current", String(player.index === Number(button.dataset.trackIndex)));
+  }
+  const favorite = player.favorites.has(player.track.path);
+  favoriteButton.setAttribute("aria-pressed", String(favorite));
+  favoriteButton.textContent = favorite ? "取消收藏" : "收藏当前歌曲";
   renderProgress();
 }
 
-async function operatePlayer(action, source, fromRecognition = false) {
+function trackItem(index, numbered = false) {
+  const item = document.createElement("li");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.trackIndex = index;
+  if (numbered) {
+    const number = document.createElement("span");
+    number.textContent = String(index + 1).padStart(2, "0");
+    button.append(number);
+  }
+  button.append(document.createTextNode(tracks[index].title));
+  button.setAttribute("aria-current", String(player.index === index));
+  button.addEventListener("click", () => void runPlayerCommand("select", "选曲", { value: index }));
+  item.append(button);
+  return item;
+}
+
+function renderFavorites() {
+  const items = [];
+  tracks.forEach((track, index) => {
+    if (player.favorites.has(track.path)) items.push(trackItem(index));
+  });
+  favoriteList.replaceChildren(...items);
+  byId("favorite-count").textContent = items.length;
+  byId("favorite-empty").hidden = items.length > 0;
+}
+
+function renderQueue() {
+  const items = player.queue.map(({ index }) => {
+    const item = document.createElement("li");
+    const title = tracks[index].title;
+    item.className = "queue-item";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "移除";
+    remove.setAttribute("aria-label", `从待播列表移除《${title}》`);
+    remove.addEventListener("click", () => {
+      player.execute("dequeue", index);
+      renderQueue();
+      showPlayerFeedback(`已将《${title}》移出待播列表。`);
+    });
+    item.append(document.createTextNode(title), remove);
+    return item;
+  });
+  queueList.replaceChildren(...items);
+  byId("queue-count").textContent = items.length;
+  byId("queue-empty").hidden = items.length > 0;
+}
+
+async function runPlayerCommand(command, source, { value, fromRecognition = false } = {}) {
   const operation = ++playerOperation;
+  const queue = player.queue;
   try {
-    const pending = action();
+    const pending = player.execute(command, value);
     renderTrack();
     await pending;
     if (operation !== playerOperation) return;
@@ -112,6 +178,7 @@ async function operatePlayer(action, source, fromRecognition = false) {
       showPlayerFeedback("无法播放当前音频，请检查音频文件或手动选择其他曲目。", true);
     }
   } finally {
+    if (queue !== player.queue) renderQueue();
     if (operation === playerOperation) renderProgress();
   }
 }
@@ -156,8 +223,7 @@ function runRecognizedCommand(action, input) {
     showPlayerFeedback("请先点击「播放」，再使用识别切歌。");
     return;
   }
-  const change = next ? () => player.nextTrack() : () => player.previousTrack();
-  void operatePlayer(change, `${input}切${direction}`, true);
+  void runPlayerCommand(action, `${input}切${direction}`, { fromRecognition: true });
 }
 
 const camera = new HeadControl(cameraVideo, {
@@ -191,30 +257,45 @@ function selectMode(nextMode) {
   updateControl({ phase: "idle" });
 }
 
-tracks.forEach((track, index) => {
-  const li = document.createElement("li");
-  const button = document.createElement("button");
-  const number = document.createElement("span");
-  button.type = "button";
-  number.textContent = String(index + 1).padStart(2, "0");
-  button.append(number, document.createTextNode(track.title));
-  button.addEventListener("click", () => void operatePlayer(() => player.select(index), "选曲"));
-  li.append(button);
-  trackList.append(li);
-});
+tracks.forEach((_, index) => trackList.append(trackItem(index, true)));
 
 for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied"]) {
   audio.addEventListener(event, renderProgress);
 }
 audio.addEventListener("playing", () => { audioStarted = true; });
-audio.addEventListener("ended", () => {
+audio.addEventListener("ended", () => void runPlayerCommand("ended", "自动播放"));
+audio.addEventListener("volumechange", renderSettings);
+
+playButton.addEventListener("click", () => void runPlayerCommand("toggle", "手动播放"));
+byId("previous").addEventListener("click", () => void runPlayerCommand("previous", "手动切上一首"));
+byId("next").addEventListener("click", () => void runPlayerCommand("next", "手动切下一首"));
+progress.addEventListener("input", () => {
+  player.execute("seek", progress.valueAsNumber);
   renderProgress();
-  showPlayerFeedback("本曲已播完。切换曲目即可继续播放。");
+});
+volume.addEventListener("input", () => {
+  player.execute("volume", volume.valueAsNumber / 100);
+  renderSettings();
+});
+playMode.addEventListener("change", () => player.execute("play-mode", playMode.value));
+favoriteButton.addEventListener("click", () => {
+  const saved = player.favorites.has(player.track.path);
+  player.execute(saved ? "unfavorite" : "favorite", player.index);
+  byId("favorites").open = true;
+  renderFavorites();
+  renderTrack();
+  showPlayerFeedback(saved ? `已取消收藏《${player.track.title}》。` : `已收藏《${player.track.title}》。`);
+});
+byId("enqueue").addEventListener("click", () => {
+  const alreadyQueued = player.queue.some(({ index }) => index === player.index);
+  player.execute("enqueue", player.index);
+  byId("queue").open = true;
+  renderQueue();
+  showPlayerFeedback(alreadyQueued
+    ? `《${player.track.title}》已在待播列表中。`
+    : `已将《${player.track.title}》加入待播列表。`);
 });
 
-playButton.addEventListener("click", () => void operatePlayer(() => player.toggle(), "手动播放"));
-byId("previous").addEventListener("click", () => void operatePlayer(() => player.previousTrack(), "手动切上一首"));
-byId("next").addEventListener("click", () => void operatePlayer(() => player.nextTrack(), "手动切下一首"));
 cameraToggle.addEventListener("click", () => {
   if (controlPhase === "idle" || controlPhase === "error") {
     if (mode === "voice") void voice.start();
@@ -242,4 +323,7 @@ window.addEventListener("pagehide", () => {
 });
 
 renderTrack();
+renderSettings();
+renderFavorites();
+renderQueue();
 updateControl({ phase: "idle" });

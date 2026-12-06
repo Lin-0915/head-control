@@ -33,7 +33,7 @@
         <audio id="audio" preload="metadata"></audio>
         <div class="progress-row">
           <span id="elapsed">0:00</span>
-          <progress id="progress" max="1" value="0" aria-label="播放进度"></progress>
+          <input id="progress" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放进度" disabled>
           <span id="duration">0:00</span>
         </div>
         <div class="player-controls">
@@ -41,8 +41,35 @@
           <button class="secondary" id="previous" type="button">上一首</button>
           <button class="secondary" id="next" type="button">下一首 <span aria-hidden="true">⏭</span></button>
         </div>
+        <div class="player-settings">
+          <label for="play-mode">播放顺序</label>
+          <select id="play-mode">
+            <option value="sequential">顺序播放</option>
+            <option value="repeat-one">单曲循环</option>
+            <option value="shuffle">随机播放</option>
+          </select>
+          <label for="volume">音量</label>
+          <div class="volume-row">
+            <input id="volume" type="range" min="0" max="100" value="100">
+            <output id="volume-level" for="volume">100%</output>
+          </div>
+        </div>
         <p id="player-feedback" class="feedback" role="status">点击「播放」开始。</p>
+        <div class="player-controls">
+          <button class="secondary" id="favorite" type="button" aria-pressed="false">收藏当前歌曲</button>
+          <button class="secondary" id="enqueue" type="button">加入待播</button>
+        </div>
         <ol id="track-list" class="track-list" aria-label="歌曲列表"></ol>
+        <details id="favorites" class="library-section">
+          <summary>收藏 <span id="favorite-count">0</span></summary>
+          <p id="favorite-empty" class="library-empty">还没有收藏的歌曲。</p>
+          <ul id="favorite-list" class="track-list" aria-label="收藏的歌曲"></ul>
+        </details>
+        <details id="queue" class="library-section">
+          <summary>待播列表 <span id="queue-count">0</span></summary>
+          <p id="queue-empty" class="library-empty">暂时没有待播歌曲。</p>
+          <ol id="queue-list" class="track-list" aria-label="待播歌曲"></ol>
+        </details>
       </section>
 
       <section class="panel gesture-panel" aria-labelledby="gesture-title">
