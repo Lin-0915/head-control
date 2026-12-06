@@ -5,9 +5,47 @@
   "description": "点头电台桌面播放器",
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist:win": "node desktop/check-assets.cjs && electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
-    "electron": "45.6.1"
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "org.nodradio.player",
+    "productName": "点头电台",
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
+    "files": [
+      "desktop/main.cjs",
+      "index.html",
+      "styles.css",
+      "*.js",
+      "media/*.wav",
+      "vendor/wasm/**",
+      "vendor/vision_bundle.mjs",
+      "vendor/face_landmarker.task",
+      "vendor/gesture_recognizer.task",
+      "vendor/vosk.js",
+      "vendor/voice-cn.tar.gz"
+    ],
+    "extraResources": [
+      { "from": "desktop/THIRD-PARTY.txt", "to": "THIRD-PARTY.txt" },
+      { "from": "desktop/Apache-2.0.txt", "to": "Apache-2.0.txt" }
+    ],
+    "win": {
+      "icon": "desktop/icon.ico",
+      "target": "nsis",
+      "artifactName": "Nod-Radio-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "点头电台"
+    }
   }
 }

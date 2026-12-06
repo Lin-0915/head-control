@@ -4,6 +4,10 @@
 
 ## 启动
 
+在 Windows x64 上，运行安装包 `Nod-Radio-Setup-0.1.0-x64.exe`，按界面提示安装，再从桌面或开始菜单打开「点头电台」。安装包内附本地音轨和识别模型，可断网播放与识别。
+
+## 开发与打包
+
 在 `head-control` 目录打开 PowerShell。首次运行时用 Python 3 准备离线识别模型：
 
 ```powershell
@@ -18,6 +22,15 @@ pnpm start
 ```
 
 运行时已下载的电脑可以双击 `start-windows.cmd` 打开 Windows 开发版。
+
+在 Windows x64 上重新构建安装包时，准备好离线模型和依赖，再执行：
+
+```powershell
+pnpm exec electron --version
+pnpm run dist:win
+```
+
+安装包输出到 `dist/`。打包工具首次运行时会下载 NSIS。
 
 也可以用浏览器验证同一套播放器：
 
