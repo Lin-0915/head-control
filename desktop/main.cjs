@@ -6,7 +6,7 @@ const { pathToFileURL } = require("node:url");
 const scheme = "nodradio";
 const appUrl = `${scheme}://player/index.html`;
 const webFiles = new Set([
-  "index.html", "styles.css", "main.js", "player.js", "gestures.js", "head.js",
+  "index.html", "styles.css", "main.js", "views.js", "player.js", "gestures.js", "head.js",
   "hand.js", "hand-tracker.js", "hand-worker.js", "vision.js", "voice.js", "voice-capture.js",
 ]);
 const assetDirectories = new Set(["media", "vendor"]);

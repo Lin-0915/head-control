@@ -1,6 +1,7 @@
 import { HeadControl } from "./head.js";
 import { PlaylistPlayer, tracks } from "./player.js";
 import { VoiceControl } from "./voice.js";
+import { setQueueOpen } from "./views.js";
 
 const byId = (id) => document.getElementById(id);
 const audio = byId("audio");
@@ -31,10 +32,11 @@ let recognizedSkips = 0;
 let audioStarted = false;
 let controlPhase = "idle";
 let mode = "head";
+const modeNames = { head: "头势", hand: "手势", voice: "语音" };
 
 const cameraCopy = {
-  idle: ["未开启", "识别在浏览器中运行，画面不会保存。"],
-  requesting: ["请求权限", "请允许浏览器使用摄像头。"],
+  idle: ["未开启", "摄像头画面在本机识别。"],
+  requesting: ["请求权限", "请允许使用摄像头。"],
   loading: ["加载模型", "摄像头已开启，正在加载识别模型。"],
   "video-stalled": ["画面未更新", "摄像头暂时没有新画面。若持续出现，请关闭摄像头再重新开启。"],
   neutral: ["校准 · 1/2", "按照平常的坐姿，把脸放在中央并保持约 1 秒。"],
@@ -61,7 +63,7 @@ const idleCopy = {
 
 const voiceCopy = {
   idle: ["未开启", idleCopy.voice],
-  requesting: ["请求权限", "请允许浏览器使用麦克风。"],
+  requesting: ["请求权限", "请允许使用麦克风。"],
   loading: ["加载模型", "首次加载本地中文模型可能需要十几秒。"],
   listening: ["正在聆听", "请说「上一首」或「下一首」，说完停顿一下。"],
   error: ["语音不可用", "可以继续用按钮切歌。"],
@@ -84,43 +86,77 @@ function renderProgress() {
   progress.disabled = !canSeek;
   progress.max = canSeek ? audio.duration : 1;
   progress.value = audio.currentTime;
-  playButton.textContent = audio.paused ? "播放" : "暂停";
+  progress.style.setProperty("--fill", `${canSeek ? 100 * audio.currentTime / audio.duration : 0}%`);
+  const playLabel = audio.paused ? "播放" : "暂停";
+  playButton.dataset.playing = String(!audio.paused);
+  playButton.setAttribute("aria-label", playLabel);
+  playButton.title = playLabel;
 }
 
 function renderSettings() {
   playMode.value = player.playMode;
   volume.value = Math.round(audio.volume * 100);
+  volume.style.setProperty("--fill", `${volume.value}%`);
   byId("volume-level").textContent = `${volume.value}%`;
 }
 
 function renderTrack() {
   byId("cover").dataset.track = String(player.index);
+  byId("dock-cover").dataset.track = String(player.index);
   byId("track-name").textContent = player.track.title;
   byId("track-style").textContent = player.track.style;
+  byId("playing-title").textContent = player.track.title;
+  byId("playing-style").textContent = player.track.style;
   byId("track-index").textContent = `${String(player.index + 1).padStart(2, "0")} / ${String(tracks.length).padStart(2, "0")}`;
   for (const button of document.querySelectorAll("[data-track-index]")) {
     button.setAttribute("aria-current", String(player.index === Number(button.dataset.trackIndex)));
   }
   const favorite = player.favorites.has(player.track.path);
   favoriteButton.setAttribute("aria-pressed", String(favorite));
-  favoriteButton.textContent = favorite ? "取消收藏" : "收藏当前歌曲";
+  favoriteButton.textContent = favorite ? "♥" : "♡";
+  favoriteButton.title = favorite ? "取消收藏" : "收藏当前歌曲";
   renderProgress();
 }
 
+function artwork(index) {
+  const cover = document.createElement("span");
+  cover.className = "artwork";
+  cover.dataset.track = index;
+  cover.setAttribute("aria-hidden", "true");
+  return cover;
+}
+
 function trackItem(index, numbered = false) {
+  const { title, style } = tracks[index];
   const item = document.createElement("li");
+  item.className = "track-row";
+  item.dataset.numbered = String(numbered);
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "track-pick";
   button.dataset.trackIndex = index;
   if (numbered) {
     const number = document.createElement("span");
+    number.className = "track-number";
     number.textContent = String(index + 1).padStart(2, "0");
-    button.append(number);
+    item.append(number);
   }
-  button.append(document.createTextNode(tracks[index].title));
+  const name = document.createElement("strong");
+  name.textContent = title;
+  button.append(artwork(index), name);
   button.setAttribute("aria-current", String(player.index === index));
   button.addEventListener("click", () => void runPlayerCommand("select", "选曲", { value: index }));
-  item.append(button);
+  const genre = document.createElement("span");
+  genre.className = "track-genre";
+  genre.textContent = style;
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "icon-button";
+  add.textContent = "＋";
+  add.title = `加入待播《${title}》`;
+  add.setAttribute("aria-label", add.title);
+  add.addEventListener("click", () => enqueueTrack(index));
+  item.append(button, genre, add);
   return item;
 }
 
@@ -139,21 +175,36 @@ function renderQueue() {
     const item = document.createElement("li");
     const title = tracks[index].title;
     item.className = "queue-item";
+    const label = document.createElement("span");
+    label.className = "track-pick";
+    label.append(artwork(index), document.createTextNode(title));
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "移除";
+    remove.className = "icon-button";
+    remove.textContent = "×";
+    remove.title = "移出待播";
     remove.setAttribute("aria-label", `从待播列表移除《${title}》`);
     remove.addEventListener("click", () => {
       player.execute("dequeue", index);
       renderQueue();
+      (queueList.querySelector("button") ?? byId("close-queue")).focus();
       showPlayerFeedback(`已将《${title}》移出待播列表。`);
     });
-    item.append(document.createTextNode(title), remove);
+    item.append(label, remove);
     return item;
   });
   queueList.replaceChildren(...items);
   byId("queue-count").textContent = items.length;
   byId("queue-empty").hidden = items.length > 0;
+}
+
+function enqueueTrack(index) {
+  const title = tracks[index].title;
+  const alreadyQueued = player.queue.some((entry) => entry.index === index);
+  player.execute("enqueue", index);
+  renderQueue();
+  setQueueOpen(true);
+  showPlayerFeedback(alreadyQueued ? `《${title}》已在待播列表中。` : `已将《${title}》加入待播列表。`);
 }
 
 async function runPlayerCommand(command, source, { value, fromRecognition = false } = {}) {
@@ -192,6 +243,12 @@ function updateControl({ phase, preview = false, pitch, yaw, handLabel, confiden
   if (cameraStatus.textContent !== label) cameraStatus.textContent = label;
   if (cameraHint.textContent !== shownMessage) cameraHint.textContent = shownMessage;
   cameraStatus.dataset.active = String(preview || phase === "listening");
+  const summary = `${modeNames[mode]} · ${label}`;
+  if (byId("input-summary").textContent !== summary) {
+    byId("input-summary").textContent = summary;
+    byId("playing-input-status").textContent = summary;
+  }
+  byId("input-shortcut").dataset.active = cameraStatus.dataset.active;
   cameraHint.dataset.error = String(phase === "error");
   cameraVideo.hidden = !preview;
   cameraGuide.hidden = !preview || !isHead;
@@ -215,10 +272,15 @@ function updateControl({ phase, preview = false, pitch, yaw, handLabel, confiden
   }
 }
 
+function showRecognition(message) {
+  lastGesture.textContent = message;
+  byId("playing-last-gesture").textContent = message;
+}
+
 function runRecognizedCommand(action, input) {
   const next = action === "next";
   const direction = next ? "下一首" : "上一首";
-  lastGesture.textContent = `最近识别：${input} → ${direction}`;
+  showRecognition(`最近识别：${input} → ${direction}`);
   if (!audioStarted) {
     showPlayerFeedback("请先点击「播放」，再使用识别切歌。");
     return;
@@ -253,11 +315,12 @@ function selectMode(nextMode) {
   byId("measurements").dataset.mode = mode;
   byId("motion-label-a").textContent = mode === "head" ? "点头偏差" : "手势";
   byId("motion-label-b").textContent = mode === "head" ? "摇头偏差" : "识别置信度";
-  lastGesture.textContent = "最近识别：—";
+  showRecognition("最近识别：—");
   updateControl({ phase: "idle" });
 }
 
 tracks.forEach((_, index) => trackList.append(trackItem(index, true)));
+byId("library-count").textContent = `${tracks.length} 首歌曲`;
 
 for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied"]) {
   audio.addEventListener(event, renderProgress);
@@ -267,6 +330,10 @@ audio.addEventListener("ended", () => void runPlayerCommand("ended", "自动播�
 audio.addEventListener("volumechange", renderSettings);
 
 playButton.addEventListener("click", () => void runPlayerCommand("toggle", "手动播放"));
+byId("play-library").addEventListener("click", () => {
+  if (player.index === 0) player.execute("seek", 0);
+  void runPlayerCommand("select", "播放全部", { value: 0 });
+});
 byId("previous").addEventListener("click", () => void runPlayerCommand("previous", "手动切上一首"));
 byId("next").addEventListener("click", () => void runPlayerCommand("next", "手动切下一首"));
 progress.addEventListener("input", () => {
@@ -281,21 +348,10 @@ playMode.addEventListener("change", () => player.execute("play-mode", playMode.v
 favoriteButton.addEventListener("click", () => {
   const saved = player.favorites.has(player.track.path);
   player.execute(saved ? "unfavorite" : "favorite", player.index);
-  byId("favorites").open = true;
   renderFavorites();
   renderTrack();
   showPlayerFeedback(saved ? `已取消收藏《${player.track.title}》。` : `已收藏《${player.track.title}》。`);
 });
-byId("enqueue").addEventListener("click", () => {
-  const alreadyQueued = player.queue.some(({ index }) => index === player.index);
-  player.execute("enqueue", player.index);
-  byId("queue").open = true;
-  renderQueue();
-  showPlayerFeedback(alreadyQueued
-    ? `《${player.track.title}》已在待播列表中。`
-    : `已将《${player.track.title}》加入待播列表。`);
-});
-
 cameraToggle.addEventListener("click", () => {
   if (controlPhase === "idle" || controlPhase === "error") {
     if (mode === "voice") void voice.start();

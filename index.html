@@ -3,114 +3,167 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#151bef">
+  <meta name="theme-color" content="#f6f5fa">
   <title>点头电台</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <main class="page">
-    <header class="hero">
-      <div>
-        <h1>点头电台<span>.</span></h1>
-        <p>用头势、手势或语音切歌。</p>
-      </div>
-      <div class="brand-glyph" aria-hidden="true">♫</div>
-    </header>
+  <div class="app">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">♫</span><span>点头电台</span></div>
+      <nav class="navigation">
+        <button type="button" data-view-target="library" aria-current="page"><span aria-hidden="true">▤</span>本地音乐</button>
+        <button type="button" data-view-target="playing"><span aria-hidden="true">▷</span>正在播放</button>
+        <button type="button" data-view-target="favorites"><span aria-hidden="true">♡</span>我的收藏</button>
+        <button type="button" data-view-target="controls"><span aria-hidden="true">◎</span>识别控制</button>
+      </nav>
+    </aside>
 
-    <div class="workspace">
-      <section class="panel player-panel" aria-labelledby="now-playing">
-        <div class="panel-head">
-          <h2 id="now-playing">本地歌单</h2>
-          <span id="track-index" class="mono">01 / 03</span>
-        </div>
-        <div id="cover" class="cover" data-track="0">
-          <div class="cover-art" aria-hidden="true"><span></span><span></span><span></span></div>
-          <div class="cover-text">
-            <span id="track-style">环境音与铃声</span>
-            <strong id="track-name">云层</strong>
+    <main class="main">
+      <header class="topbar">
+        <span id="view-name">本地音乐</span>
+        <button id="input-shortcut" type="button" data-view-target="controls" aria-label="打开识别控制">
+          <span class="status-dot" aria-hidden="true"></span><span id="input-summary">头势 · 未开启</span>
+        </button>
+      </header>
+
+      <div class="content">
+        <section class="view" id="library-view" aria-labelledby="library-title">
+          <header class="library-banner">
+            <div>
+              <p class="collection-label"><span aria-hidden="true">♫</span> 原创曲库</p>
+              <h1 id="library-title">本地音乐</h1>
+              <p id="library-count" class="collection-count"></p>
+              <button type="button" class="primary banner-play" id="play-library"><span aria-hidden="true">▶</span> 播放全部</button>
+            </div>
+            <div class="cover-stack" aria-hidden="true">
+              <div class="artwork" data-track="2"></div>
+              <div class="artwork" data-track="1"></div>
+              <div class="artwork" data-track="0"></div>
+            </div>
+          </header>
+          <div class="library-heading"><h2>歌曲列表</h2></div>
+          <div class="list-columns" aria-hidden="true"><span>#</span><span>歌曲</span><span>风格</span><span></span></div>
+          <ol id="track-list" class="track-list" aria-label="歌曲列表"></ol>
+        </section>
+
+        <section class="view playing-view" id="playing-view" aria-labelledby="playing-title" hidden>
+          <div class="cover-stage">
+            <div id="cover" class="artwork" data-track="0" aria-hidden="true"></div>
           </div>
+          <div class="playing-info">
+            <p class="collection-label">正在播放 <span id="track-index"></span></p>
+            <h1 id="playing-title">云层</h1>
+            <p id="playing-style"></p>
+            <div class="recognition-card">
+              <h2>非触屏控制</h2>
+              <p id="playing-input-status">头势 · 未开启</p>
+              <p id="playing-last-gesture">最近识别：—</p>
+              <button type="button" class="secondary" data-view-target="controls">打开识别控制</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="favorites-view" aria-labelledby="favorites-title" hidden>
+          <header class="view-heading">
+            <h1 id="favorites-title">我的收藏</h1>
+            <p><span id="favorite-count">0</span> 首歌曲</p>
+          </header>
+          <p id="favorite-empty" class="empty-state">在播放栏点「收藏」，歌曲就会出现在这里。</p>
+          <ul id="favorite-list" class="track-list" aria-label="收藏的歌曲"></ul>
+        </section>
+
+        <section class="view controls-view" id="controls-view" aria-labelledby="gesture-title" hidden>
+          <header class="view-heading">
+            <h1 id="gesture-title">识别控制</h1>
+            <p>选择一种方式，用动作或口令切歌。</p>
+          </header>
+          <div class="control-card">
+            <div class="mode-options" role="radiogroup" aria-label="识别方式">
+              <label><input type="radio" name="control-mode" value="head" checked><span>头势</span></label>
+              <label><input type="radio" name="control-mode" value="hand"><span>手势</span></label>
+              <label><input type="radio" name="control-mode" value="voice"><span>语音</span></label>
+            </div>
+            <div class="consent-status"><span id="camera-status" class="camera-status" data-active="false">未开启</span></div>
+            <div class="camera-stage" id="camera-stage">
+              <video id="camera-video" muted playsinline hidden></video>
+              <div id="camera-placeholder" class="camera-placeholder">
+                <div class="frame-icon" aria-hidden="true"></div>
+                <p id="camera-placeholder-copy">把脸放在画面中央</p>
+              </div>
+              <div id="camera-guide" class="camera-guide" aria-hidden="true" hidden></div>
+            </div>
+            <div class="camera-stage voice-stage" id="voice-stage" hidden>
+              <div class="voice-instructions">
+                <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+                <p>说「上一首」或「下一首」</p>
+                <small id="voice-transcript">听到的话会显示在这里</small>
+              </div>
+            </div>
+            <div class="camera-controls">
+              <button id="camera-toggle" class="primary" type="button">开启摄像头</button>
+              <button id="calibrate" class="secondary" type="button" disabled>重新校准</button>
+            </div>
+            <p id="camera-hint" class="feedback" role="status"></p>
+            <p id="last-gesture" class="feedback" role="status">最近识别：—</p>
+            <div class="measurements" id="measurements" aria-label="识别读数">
+              <div id="motion-value-a"><span id="motion-label-a">点头偏差</span><strong id="gesture-delta">—</strong></div>
+              <div id="motion-value-b"><span id="motion-label-b">摇头偏差</span><strong id="gesture-yaw">—</strong></div>
+              <div><span>识别切歌次数</span><strong id="skip-count">0</strong></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside id="queue" class="queue-drawer" aria-labelledby="queue-title" hidden>
+        <header>
+          <div>
+            <h2 id="queue-title">待播列表</h2>
+            <p><span id="queue-count">0</span> 首待播</p>
+          </div>
+          <button class="icon-button close-queue" type="button" id="close-queue" aria-label="关闭待播列表">×</button>
+        </header>
+        <p id="queue-empty" class="empty-state">在歌曲列表点「＋」加入待播。</p>
+        <ol id="queue-list" class="queue-list" aria-label="待播歌曲"></ol>
+      </aside>
+    </main>
+
+    <footer class="player-dock" aria-label="播放器">
+      <audio id="audio" preload="metadata"></audio>
+      <div class="dock-progress">
+        <span id="elapsed">0:00</span>
+        <input id="progress" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放进度" disabled>
+        <span id="duration">0:00</span>
+      </div>
+      <div class="dock-row">
+        <div class="dock-track">
+          <button type="button" class="dock-song" data-view-target="playing" aria-label="打开正在播放">
+            <span class="artwork" id="dock-cover" data-track="0" aria-hidden="true"></span>
+            <span class="dock-song-text"><strong id="track-name">云层</strong><small id="track-style">环境音与铃声</small></span>
+          </button>
+          <button id="favorite" class="icon-button" type="button" aria-label="收藏当前歌曲" title="收藏当前歌曲" aria-pressed="false">♡</button>
         </div>
-        <audio id="audio" preload="metadata"></audio>
-        <div class="progress-row">
-          <span id="elapsed">0:00</span>
-          <input id="progress" type="range" min="0" max="1" step="0.1" value="0" aria-label="播放进度" disabled>
-          <span id="duration">0:00</span>
+        <div class="transport">
+          <button class="icon-button" id="previous" type="button" aria-label="上一首" title="上一首"><span class="skip-icon skip-back"></span></button>
+          <button class="play-button" id="play" type="button" aria-label="播放" title="播放"><span class="play-icon" aria-hidden="true"></span></button>
+          <button class="icon-button" id="next" type="button" aria-label="下一首" title="下一首"><span class="skip-icon"></span></button>
         </div>
-        <div class="player-controls">
-          <button class="primary" id="play" type="button">播放</button>
-          <button class="secondary" id="previous" type="button">上一首</button>
-          <button class="secondary" id="next" type="button">下一首 <span aria-hidden="true">⏭</span></button>
-        </div>
-        <div class="player-settings">
-          <label for="play-mode">播放顺序</label>
-          <select id="play-mode">
+        <div class="dock-settings">
+          <select aria-label="播放顺序" id="play-mode">
             <option value="sequential">顺序播放</option>
             <option value="repeat-one">单曲循环</option>
             <option value="shuffle">随机播放</option>
           </select>
-          <label for="volume">音量</label>
           <div class="volume-row">
-            <input id="volume" type="range" min="0" max="100" value="100">
+            <input id="volume" type="range" aria-label="音量" min="0" max="100" value="100">
             <output id="volume-level" for="volume">100%</output>
           </div>
+          <button class="icon-button queue-toggle" type="button" id="queue-toggle" aria-controls="queue" aria-expanded="false" aria-label="打开待播列表" title="待播列表">☷</button>
         </div>
-        <p id="player-feedback" class="feedback" role="status">点击「播放」开始。</p>
-        <div class="player-controls">
-          <button class="secondary" id="favorite" type="button" aria-pressed="false">收藏当前歌曲</button>
-          <button class="secondary" id="enqueue" type="button">加入待播</button>
-        </div>
-        <ol id="track-list" class="track-list" aria-label="歌曲列表"></ol>
-        <details id="favorites" class="library-section">
-          <summary>收藏 <span id="favorite-count">0</span></summary>
-          <p id="favorite-empty" class="library-empty">还没有收藏的歌曲。</p>
-          <ul id="favorite-list" class="track-list" aria-label="收藏的歌曲"></ul>
-        </details>
-        <details id="queue" class="library-section">
-          <summary>待播列表 <span id="queue-count">0</span></summary>
-          <p id="queue-empty" class="library-empty">暂时没有待播歌曲。</p>
-          <ol id="queue-list" class="track-list" aria-label="待播歌曲"></ol>
-        </details>
-      </section>
-
-      <section class="panel gesture-panel" aria-labelledby="gesture-title">
-        <div class="panel-head">
-          <h2 id="gesture-title">切歌方式</h2>
-          <span id="camera-status" class="camera-status" data-active="false">未开启</span>
-        </div>
-        <div class="mode-options" role="radiogroup" aria-labelledby="gesture-title">
-          <label><input type="radio" name="control-mode" value="head" checked><span>头势</span></label>
-          <label><input type="radio" name="control-mode" value="hand"><span>手势</span></label>
-          <label><input type="radio" name="control-mode" value="voice"><span>语音</span></label>
-        </div>
-        <div class="camera-stage" id="camera-stage">
-          <video id="camera-video" muted playsinline hidden></video>
-          <div id="camera-placeholder" class="camera-placeholder">
-            <div class="frame-icon" aria-hidden="true"><span></span></div>
-            <p id="camera-placeholder-copy">把脸放在画面中央</p>
-          </div>
-          <div id="camera-guide" class="camera-guide" aria-hidden="true" hidden></div>
-        </div>
-        <div class="camera-stage voice-stage" id="voice-stage" hidden>
-          <div class="voice-instructions">
-            <div class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <p>说「上一首」或「下一首」</p>
-            <small id="voice-transcript">听到的话会显示在这里</small>
-          </div>
-        </div>
-        <div class="camera-controls">
-          <button id="camera-toggle" class="primary" type="button">开启摄像头</button>
-          <button id="calibrate" class="secondary" type="button" disabled>重新校准</button>
-        </div>
-        <p id="camera-hint" class="feedback camera-hint" role="status">识别在浏览器中运行，画面不会保存。</p>
-        <p id="last-gesture" class="feedback" role="status">最近识别：—</p>
-        <div class="measurements" id="measurements" aria-label="识别读数">
-          <div id="motion-value-a"><span id="motion-label-a">点头偏差</span><strong id="gesture-delta">—</strong></div>
-          <div id="motion-value-b"><span id="motion-label-b">摇头偏差</span><strong id="gesture-yaw">—</strong></div>
-          <div><span>识别切歌次数</span><strong id="skip-count">0</strong></div>
-        </div>
-      </section>
-    </div>
-  </main>
+      </div>
+      <p id="player-feedback" class="dock-feedback" role="status">点击播放开始。</p>
+    </footer>
+  </div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>
