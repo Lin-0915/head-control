@@ -5,6 +5,66 @@ const mediaHost = /(^|\.)(music\.126\.net|music\.163\.com)$/i;
 const invalid = { error: "invalid" };
 const unavailable = { error: "unavailable" };
 const signedOut = { error: "login-required" };
+const pageSize = 100;
+const cloudId = (value) => /^\d{1,20}$/.test(String(value ?? "")) ? String(value) : null;
+const asArray = (value) => Array.isArray(value) ? value : [];
+
+function songInfo(song) {
+  const id = cloudId(song?.id);
+  if (!id || typeof song.name !== "string" || !song.name.trim()) return null;
+  const artists = asArray(song.ar ?? song.artists).map((artist) => artist?.name).filter(Boolean).join(" / ");
+  const album = song.al ?? song.album;
+  const duration = song.dt ?? song.duration;
+  return {
+    id, title: song.name, style: artists || "网易云音乐",
+    album: String(album?.name ?? ""),
+    cover: mediaUrl(album?.picUrl),
+    duration: Number.isSafeInteger(duration) && duration > 0 ? duration : null,
+  };
+}
+
+function playlistInfo(value, uid) {
+  const id = cloudId(value?.id);
+  if (!id || typeof value.name !== "string" || !value.name.trim()) return null;
+  return {
+    id,
+    title: value.name,
+    creator: String(value.creator?.nickname ?? ""),
+    cover: mediaUrl(value.coverImgUrl),
+    count: Number.isSafeInteger(value.trackCount) ? value.trackCount : null,
+    owned: Boolean(uid && cloudId(value.userId ?? value.creator?.userId) === uid),
+    subscribed: value.subscribed === true,
+  };
+}
+
+function sharedLink(value) {
+  if (typeof value !== "string" || value.length > 1000) return null;
+  const raw = value.match(/https?:\/\/[^\s，。！？、）】]+/i)?.[0];
+  if (!raw || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.port ||
+      !["music.163.com", "y.music.163.com", "163cn.tv"].includes(url.hostname)) return null;
+  url.protocol = "https:";
+  return url;
+}
+
+async function playlistIdFromInput(input, request) {
+  if (typeof input !== "string") return null;
+  const id = cloudId(input.trim());
+  if (id) return id;
+  let url = sharedLink(input);
+  for (let hop = 0; url && hop <= 4; hop += 1) {
+    const route = url.hash.startsWith("#/") ? new URL(url.hash.slice(1), url.origin) : url;
+    if (/\/playlist\/?$/.test(route.pathname)) return cloudId(route.searchParams.get("id"));
+    if (hop === 4 || !["163cn.tv", "y.music.163.com"].includes(url.hostname)) return null;
+    const response = await request(url, { redirect: "manual", signal: AbortSignal.timeout(4000) });
+    const destination = response.headers.get("location");
+    await response.body?.cancel();
+    if (response.status < 300 || response.status >= 400 || !destination || !URL.canParse(destination, url)) return null;
+    url = sharedLink(new URL(destination, url).href);
+  }
+  return null;
+}
 
 function mediaUrl(value) {
   if (typeof value !== "string" || !URL.canParse(value)) return null;
@@ -50,7 +110,7 @@ function createSessionStore(directory, safeStorage) {
   };
 }
 
-function createNetease({ getApi, store }) {
+function createNetease({ getApi, store, request = fetch }) {
   let session = store.read();
   let attempt;
 
@@ -80,8 +140,51 @@ function createNetease({ getApi, store }) {
     return Number(body?.code) === 200 ? parse(body) : unavailable;
   }
 
+  async function identity() {
+    const current = session;
+    if (!current) return signedOut;
+    if (cloudId(current.uid)) return { uid: cloudId(current.uid) };
+    const result = await authenticated("user_account", {}, (body) => {
+      const uid = cloudId(body.profile?.userId ?? body.account?.id);
+      return uid ? { uid } : signedOut;
+    });
+    if (result.uid && current === session) {
+      session.uid = result.uid;
+      try { store.save(session); } catch { /* Keep the current session in memory. */ }
+    }
+    return result;
+  }
+
+  async function readPlaylist(id, offset, uid) {
+    const detail = await authenticated("playlist_detail", { id }, (body) => {
+      const playlist = playlistInfo(body.playlist, uid);
+      if (!playlist) return unavailable;
+      const preview = asArray(body.playlist.tracks).map(songInfo).filter(Boolean);
+      const ids = asArray(body.playlist.trackIds).map((track) => cloudId(track?.id)).filter(Boolean);
+      return { playlist, preview, ids };
+    });
+    if (detail.error) return detail;
+    const { playlist, preview, ids } = detail;
+    const page = ids.slice(offset, offset + pageSize);
+    const nextOffset = offset + page.length < ids.length ? offset + page.length : null;
+    if (!ids.length) return { playlist, tracks: preview.slice(offset, offset + pageSize), nextOffset: offset + pageSize < preview.length ? offset + pageSize : null };
+    const byId = new Map(preview.map((track) => [track.id, track]));
+    const missing = page.filter((trackId) => !byId.has(trackId));
+    if (missing.length) {
+      const result = await authenticated("song_detail", { ids: missing.join(",") }, (body) => ({
+        tracks: asArray(body.songs).map(songInfo).filter(Boolean),
+      }));
+      if (result.error) return result;
+      for (const track of result.tracks) byId.set(track.id, track);
+    }
+    return { playlist, tracks: page.map((trackId) => byId.get(trackId)).filter(Boolean), nextOffset };
+  }
+
   return {
-    status: () => ({ account: session?.account ?? null }),
+    async status() {
+      if (session && !cloudId(session.uid)) await identity();
+      return { account: session?.account ?? null, uid: session?.uid ?? null };
+    },
     async begin() {
       const pending = { until: Date.now() + 300_000 };
       attempt = pending;
@@ -116,10 +219,11 @@ function createNetease({ getApi, store }) {
             if (attempt !== pending) return { state: "expired" };
             const account = identity?.profile?.nickname;
             if (typeof account !== "string" || !account.trim()) return unavailable;
-            session = { account, cookie };
+            const uid = cloudId(identity.profile?.userId ?? identity.account?.id);
+            session = { account, cookie, uid };
             attempt = null;
             try { store.save(session); } catch { /* Keep the current session in memory. */ }
-            return { state: "signed-in", account };
+            return { state: "signed-in", account, uid };
           }
           default: return unavailable;
         }
@@ -131,17 +235,54 @@ function createNetease({ getApi, store }) {
     },
     cancel() { attempt = null; },
     logout() { attempt = null; clearSession(); },
-    search(keywords) {
+    search(keywords, kind = "song") {
       const search = typeof keywords === "string" ? keywords.trim() : "";
-      if (!search || search.length > 80) return invalid;
+      if (!search || search.length > 80 || !["song", "playlist"].includes(kind)) return invalid;
+      if (kind === "playlist") {
+        return authenticated("cloudsearch", { keywords: search, type: 1000, limit: 25 }, (body) => ({
+          playlists: asArray(body.result?.playlists).map((entry) => playlistInfo(entry, session.uid)).filter(Boolean),
+        }));
+      }
       return authenticated("cloudsearch", { keywords: search, type: 1, limit: 25 }, (body) => ({
-        tracks: (Array.isArray(body.result?.songs) ? body.result.songs : []).flatMap((song) => {
-          const id = String(song?.id ?? "");
-          if (!/^\d{1,20}$/.test(id) || typeof song.name !== "string" || !song.name.trim()) return [];
-          const artists = (Array.isArray(song.ar) ? song.ar : []).map((artist) => artist?.name).filter(Boolean).join(" / ");
-          return [{ id, title: song.name, style: artists || "网易云音乐", album: String(song.al?.name ?? "") }];
-        }),
+        tracks: asArray(body.result?.songs).map(songInfo).filter(Boolean),
       }));
+    },
+    async myPlaylists(offset = 0) {
+      if (!Number.isSafeInteger(offset) || offset < 0) return invalid;
+      const account = await identity();
+      if (account.error) return account;
+      const { uid } = account;
+      return authenticated("user_playlist", { uid, limit: pageSize, offset }, (body) => {
+        const rows = asArray(body.playlist);
+        return {
+          uid,
+          playlists: rows.map((row) => playlistInfo(row, uid)).filter(Boolean),
+          nextOffset: body.more && rows.length ? offset + rows.length : null,
+        };
+      });
+    },
+    async playlist({ id, offset = 0 } = {}) {
+      if (!cloudId(id) || !Number.isSafeInteger(offset) || offset < 0) return invalid;
+      const account = await identity();
+      return account.error ? account : readPlaylist(cloudId(id), offset, account.uid);
+    },
+    async importPlaylist(input) {
+      const current = session;
+      const account = await identity();
+      if (account.error) return account;
+      try {
+        const id = await playlistIdFromInput(input, request);
+        if (session !== current) return signedOut;
+        if (!id) return invalid;
+        const result = await readPlaylist(id, 0, account.uid);
+        return result.error ? result : { ...result, uid: account.uid };
+      } catch {
+        return unavailable;
+      }
+    },
+    async subscribePlaylist({ id, subscribe } = {}) {
+      if (!cloudId(id) || typeof subscribe !== "boolean") return invalid;
+      return authenticated("playlist_subscribe", { id: cloudId(id), t: subscribe ? 1 : 2 }, () => ({ subscribed: subscribe }));
     },
     resolve(id) {
       if (typeof id !== "string" || !/^\d{1,20}$/.test(id)) return invalid;

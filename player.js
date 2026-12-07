@@ -18,6 +18,8 @@ export class PlaylistPlayer {
     this.trial = false;
     this.index = 0;
     this.queue = [];
+    this.onlineFavorites = new Map();
+    this.onlineFavoritesKey = null;
     this.queueEntry = null;
     this.history = [];
     this.playbackRequest = 0;
@@ -36,6 +38,41 @@ export class PlaylistPlayer {
     return this.list[this.index];
   }
 
+  get isFavorite() {
+    return this.track.path ? this.favorites.has(this.track.path) : this.onlineFavorites.has(this.track.id);
+  }
+
+  setOnlineAccount(uid) {
+    this.onlineFavorites.clear();
+    this.onlineFavoritesKey = /^\d{1,20}$/.test(uid ?? "") ? `nod-radio.favorites.netease.${uid}` : null;
+    if (!this.onlineFavoritesKey) return;
+    try {
+      const saved = JSON.parse(globalThis.localStorage.getItem(this.onlineFavoritesKey));
+      if (!Array.isArray(saved)) return;
+      for (const track of saved) {
+        if (/^\d{1,20}$/.test(track?.id ?? "") && typeof track.title === "string" && typeof track.style === "string") {
+          const { id, title, style, cover } = track;
+          this.onlineFavorites.set(id, { id, title, style, cover });
+        }
+      }
+    } catch {
+      // A missing or unreadable list starts empty.
+    }
+  }
+
+  saveOnlineFavorite(saved) {
+    if (!this.onlineFavoritesKey) return false;
+    const { id, title, style, cover } = this.track;
+    if (saved) this.onlineFavorites.set(id, { id, title, style, cover });
+    else this.onlineFavorites.delete(id);
+    try {
+      globalThis.localStorage.setItem(this.onlineFavoritesKey, JSON.stringify([...this.onlineFavorites.values()]));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   readSettings() {
     try {
       return JSON.parse(globalThis.localStorage.getItem(settingsKey)) ?? {};
@@ -51,8 +88,10 @@ export class PlaylistPlayer {
         volume: this.audio.volume,
         favorites: [...this.favorites],
       }));
+      return true;
     } catch {
       // Playback stays available when the browser disables local storage.
+      return false;
     }
   }
 
@@ -105,14 +144,15 @@ export class PlaylistPlayer {
         }
         return;
       case "favorite":
-      case "unfavorite":
-        if (isTrackIndex(value)) {
-          const { path } = tracks[value];
-          if (command === "favorite") this.favorites.add(path);
-          else this.favorites.delete(path);
-          this.saveSettings();
-        }
-        return;
+      case "unfavorite": {
+        const saved = command === "favorite";
+        if (value !== undefined && !isTrackIndex(value)) return false;
+        if (value === undefined && !this.track.path) return this.saveOnlineFavorite(saved);
+        const track = value === undefined ? this.track : tracks[value];
+        if (saved) this.favorites.add(track.path);
+        else this.favorites.delete(track.path);
+        return this.saveSettings();
+      }
       case "enqueue": {
         const track = value.list[value.index];
         if (track && !this.queue.some((entry) => trackKey(entry.track) === trackKey(track))) {

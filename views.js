@@ -3,6 +3,8 @@ const viewNames = {
   playing: "正在播放",
   favorites: "我的收藏",
   search: "搜索结果",
+  playlists: "我的歌单",
+  playlist: "歌单详情",
   controls: "识别控制",
 };
 

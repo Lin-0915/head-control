@@ -3,6 +3,7 @@ import { PlaylistPlayer, tracks } from "./player.js";
 import { VoiceControl } from "./voice.js";
 import { setQueueOpen, showView } from "./views.js";
 import { setupNetease } from "./netease-view.js";
+import { artwork, setCover } from "./artwork.js";
 
 const byId = (id) => document.getElementById(id);
 const audio = byId("audio");
@@ -104,8 +105,11 @@ function renderSettings() {
 
 function renderTrack() {
   const online = player.list !== tracks;
-  byId("cover").dataset.track = online ? "online" : String(player.index);
-  byId("dock-cover").dataset.track = online ? "online" : String(player.index);
+  for (const id of ["cover", "dock-cover"]) {
+    const cover = byId(id);
+    cover.dataset.track = online ? "online" : String(player.index);
+    setCover(cover, player.track.cover, player.track.id);
+  }
   byId("track-name").textContent = player.track.title;
   const description = player.trial ? `${player.track.style} · 试听` : player.track.style;
   byId("track-style").textContent = description;
@@ -115,31 +119,35 @@ function renderTrack() {
   for (const button of document.querySelectorAll("[data-track-index]")) {
     button.setAttribute("aria-current", String(!online && player.index === Number(button.dataset.trackIndex)));
   }
-  const favorite = player.favorites.has(player.track.path);
-  favoriteButton.disabled = online;
-  favoriteButton.setAttribute("aria-pressed", String(favorite));
-  favoriteButton.textContent = favorite ? "♥" : "♡";
-  favoriteButton.title = online ? "网易云收藏未接通" : (favorite ? "取消收藏" : "收藏当前歌曲");
+  for (const button of favoriteList.querySelectorAll("[data-online-track-id]")) {
+    button.setAttribute("aria-current", String(online && player.track.id === button.dataset.onlineTrackId));
+  }
+  renderFavoriteButton();
   renderProgress();
 }
 
-function artwork(index) {
-  const cover = document.createElement("span");
-  cover.className = "artwork";
-  cover.dataset.track = index;
-  cover.setAttribute("aria-hidden", "true");
-  return cover;
+function renderFavoriteButton() {
+  const favorite = player.isFavorite;
+  favoriteButton.disabled = !player.track.path && !player.onlineFavoritesKey;
+  const label = favorite ? "取消收藏当前歌曲" : "收藏当前歌曲";
+  favoriteButton.setAttribute("aria-pressed", String(favorite));
+  favoriteButton.setAttribute("aria-label", label);
+  favoriteButton.textContent = favorite ? "♥" : "♡";
+  favoriteButton.title = favoriteButton.disabled ? "请重新登录网易云后收藏歌曲" : label;
 }
 
-function trackItem(index, numbered = false) {
-  const { title, style } = tracks[index];
+function trackItem(index, { list = tracks, numbered = false } = {}) {
+  const track = list[index];
+  const { title, style } = track;
+  const online = list !== tracks;
   const item = document.createElement("li");
   item.className = "track-row";
   item.dataset.numbered = String(numbered);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "track-pick";
-  button.dataset.trackIndex = index;
+  if (online) button.dataset.onlineTrackId = track.id;
+  else button.dataset.trackIndex = index;
   if (numbered) {
     const number = document.createElement("span");
     number.className = "track-number";
@@ -148,19 +156,23 @@ function trackItem(index, numbered = false) {
   }
   const name = document.createElement("strong");
   name.textContent = title;
-  button.append(artwork(index), name);
-  button.setAttribute("aria-current", String(player.index === index));
-  button.addEventListener("click", () => void runPlayerCommand("select", "选曲", { value: index }));
+  button.append(artwork(online ? "online" : index, track.cover, track.id), name);
+  const current = online ? player.track.id === track.id : player.track.path === track.path;
+  button.setAttribute("aria-current", String(current));
+  button.addEventListener("click", () => {
+    if (online) void playOnlineTrack(list, index);
+    else void runPlayerCommand("select", "选曲", { value: index });
+  });
   const genre = document.createElement("span");
   genre.className = "track-genre";
-  genre.textContent = style;
+  genre.textContent = online ? `网易云 · ${style}` : style;
   const add = document.createElement("button");
   add.type = "button";
   add.className = "icon-button";
   add.textContent = "＋";
   add.title = `加入待播《${title}》`;
   add.setAttribute("aria-label", add.title);
-  add.addEventListener("click", () => enqueueTrack(index));
+  add.addEventListener("click", () => enqueueTrack(index, list));
   item.append(button, genre, add);
   return item;
 }
@@ -170,6 +182,8 @@ function renderFavorites() {
   tracks.forEach((track, index) => {
     if (player.favorites.has(track.path)) items.push(trackItem(index));
   });
+  const onlineFavorites = [...player.onlineFavorites.values()];
+  onlineFavorites.forEach((_, index) => items.push(trackItem(index, { list: onlineFavorites })));
   favoriteList.replaceChildren(...items);
   byId("favorite-count").textContent = items.length;
   byId("favorite-empty").hidden = items.length > 0;
@@ -184,7 +198,7 @@ function renderQueue() {
     label.type = "button";
     label.className = "track-pick";
     label.setAttribute("aria-label", `播放待播《${title}》`);
-    label.append(artwork(entry.track.path ? entry.index : "online"), document.createTextNode(title));
+    label.append(artwork(entry.track.path ? entry.index : "online", entry.track.cover, entry.track.id), document.createTextNode(title));
     label.addEventListener("click", () => void runPlayerCommand("select-queued", "待播列表", { value: entry }));
     const remove = document.createElement("button");
     remove.type = "button";
@@ -224,14 +238,15 @@ function enqueueTrack(index, list = tracks) {
 }
 
 function setFavorite(saved) {
-  if (player.list !== tracks) {
-    showPlayerFeedback("网易云收藏尚未接通。", true);
+  if (!player.track.path && !player.onlineFavoritesKey) {
+    showPlayerFeedback("请重新登录网易云后收藏歌曲。", true);
     return;
   }
-  player.execute(saved ? "favorite" : "unfavorite", player.index);
+  const persisted = player.execute(saved ? "favorite" : "unfavorite");
   renderFavorites();
-  renderTrack();
-  showPlayerFeedback(saved ? `已收藏《${player.track.title}》。` : `已取消收藏《${player.track.title}》。`);
+  renderFavoriteButton();
+  const message = saved ? `已收藏《${player.track.title}》` : `已取消收藏《${player.track.title}》`;
+  showPlayerFeedback(persisted ? `${message}。` : `${message}，但写入本机失败。`, !persisted);
 }
 
 function setVolume(value) {
@@ -247,6 +262,10 @@ function setPlayMode(value) {
 function playLibrary(source) {
   if (player.list === tracks && player.index === 0) player.execute("seek", 0);
   void runPlayerCommand("select", source, { value: 0 });
+}
+
+function playOnlineTrack(list, index) {
+  return runPlayerCommand("select-online", "网易云", { value: { list, index } });
 }
 
 async function runPlayerCommand(command, source, { value, fromRecognition = false } = {}) {
@@ -429,7 +448,7 @@ function selectMode(nextMode) {
   updateControl({ phase: "idle" });
 }
 
-tracks.forEach((_, index) => trackList.append(trackItem(index, true)));
+tracks.forEach((_, index) => trackList.append(trackItem(index, { numbered: true })));
 byId("library-count").textContent = `${tracks.length} 首歌曲`;
 
 for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied"]) {
@@ -450,7 +469,7 @@ progress.addEventListener("input", () => {
 volume.addEventListener("input", () => setVolume(volume.valueAsNumber / 100));
 playMode.addEventListener("change", () => setPlayMode(playMode.value));
 favoriteButton.addEventListener("click", () => {
-  setFavorite(!player.favorites.has(player.track.path));
+  setFavorite(!player.isFavorite);
 });
 cameraToggle.addEventListener("click", () => {
   if (controlPhase === "idle" || controlPhase === "error") {
@@ -485,8 +504,13 @@ renderQueue();
 updateControl({ phase: "idle" });
 
 const neteaseView = setupNetease({
-  play: (list, index) => runPlayerCommand("select-online", "网易云", { value: { list, index } }),
+  play: playOnlineTrack,
   enqueue: (list, index) => enqueueTrack(index, list),
+  onAccountIdChange: (uid) => {
+    player.setOnlineAccount(uid);
+    renderFavorites();
+    renderFavoriteButton();
+  },
   onSignedOut: () => {
     playerOperation += 1;
     player.execute("disconnect-online");

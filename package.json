@@ -28,6 +28,7 @@
       "styles.css",
       "*.js",
       "media/*.wav",
+      "media/local-covers.png",
       "vendor/wasm/**",
       "vendor/vision_bundle.mjs",
       "vendor/face_landmarker.task",

@@ -8,6 +8,7 @@ const files = [
   "media/track-1.wav",
   "media/track-2.wav",
   "media/track-3.wav",
+  "media/local-covers.png",
   "vendor/vision_bundle.mjs",
   "vendor/face_landmarker.task",
   "vendor/gesture_recognizer.task",
