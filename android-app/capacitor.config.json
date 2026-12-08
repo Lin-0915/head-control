@@ -1,0 +1,9 @@
+{
+  "appId": "org.nodradio.player",
+  "appName": "点头电台",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "server": {
+    "androidScheme": "https"
+  }
+}

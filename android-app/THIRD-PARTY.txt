@@ -1,0 +1,21 @@
+点头电台安卓版 · 第三方组件
+
+Capacitor 8.6.3，MIT License
+https://github.com/ionic-team/capacitor
+
+MediaPipe Tasks Vision 0.10.32，Apache License 2.0
+https://github.com/google-ai-edge/mediapipe
+
+MediaPipe Face Landmarker 和 Gesture Recognizer 模型，Apache License 2.0
+https://huggingface.co/litert-community/MediaPipe-FaceLandmarker
+https://huggingface.co/litert-community/MediaPipe-GestureRecognizer
+
+Vosk Browser 0.0.8 和 Vosk Mandarin 模型 vosk-model-small-cn-0.22，Apache License 2.0
+https://github.com/ccoreilly/vosk-browser
+https://alphacephei.com/vosk/models
+
+ZXing Core 3.5.3，Apache License 2.0
+https://github.com/zxing/zxing
+
+网易云接口兼容实现参考 NeteaseCloudMusicApi 4.34.1，MIT License
+https://www.npmjs.com/package/NeteaseCloudMusicApi/v/4.34.1

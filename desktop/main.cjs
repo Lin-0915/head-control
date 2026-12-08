@@ -9,6 +9,7 @@ const appUrl = `${scheme}://player/index.html`;
 const webFiles = new Set([
   "index.html", "styles.css", "main.js", "views.js", "player.js", "netease-view.js", "artwork.js", "gestures.js", "head.js",
   "hand.js", "hand-tracker.js", "hand-worker.js", "vision.js", "voice.js", "voice-capture.js", "voice-commands.js",
+  "smart-voice-view.js", "voice-clip.js",
 ]);
 const assetDirectories = new Set(["media", "vendor"]);
 

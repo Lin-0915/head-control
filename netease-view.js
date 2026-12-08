@@ -332,9 +332,13 @@ export function setupNetease({ play, enqueue, onAccountIdChange, onSignedOut }) 
   refresh.addEventListener("click", () => void beginLogin());
   dialog.addEventListener("close", () => { stopPoll(); afterLogin = null; });
   logout.addEventListener("click", async () => {
-    await service.logout().catch(() => {});
-    signedOut();
-    dialog.close();
+    try {
+      await service.logout();
+      signedOut();
+      dialog.close();
+    } catch {
+      loginStatus.textContent = "无法退出登录，请重试。";
+    }
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -366,6 +370,8 @@ export function setupNetease({ play, enqueue, onAccountIdChange, onSignedOut }) 
     form.elements.keywords.placeholder = searchKind.value === "playlist" ? "搜索网易云歌单" : "搜索网易云歌曲";
   });
   byId("open-playlists").addEventListener("click", () => void loadMyPlaylists());
+  byId("mobile-open-playlists").hidden = false;
+  byId("mobile-open-playlists").addEventListener("click", () => void loadMyPlaylists());
   morePlaylists.addEventListener("click", () => void loadMyPlaylists(libraryOffset));
   byId("playlist-back").addEventListener("click", () => {
     playlistRequest += 1;

@@ -4,11 +4,13 @@ export function setCover(art, cover, key = "0") {
   const lastDigit = Number(String(key).slice(-1));
   art.dataset.tone = String((lastDigit || 0) % 3);
   let source = "";
-  if (URL.canParse(cover)) {
-    const url = new URL(cover);
-    if (url.protocol === "https:" && coverHost.test(url.hostname) && !url.username && !url.password && !url.port) {
-      source = url.href;
-    }
+  if (typeof cover === "string" && cover) {
+    try {
+      const url = new URL(cover);
+      if (url.protocol === "https:" && coverHost.test(url.hostname) && !url.username && !url.password && !url.port) {
+        source = url.href;
+      }
+    } catch { /* Keep the built-in cover when the source URL is invalid. */ }
   }
   if (art.dataset.cover === source) return;
   art.dataset.cover = source;

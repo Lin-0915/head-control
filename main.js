@@ -3,6 +3,7 @@ import { PlaylistPlayer, tracks } from "./player.js";
 import { VoiceControl } from "./voice.js";
 import { setQueueOpen, showView } from "./views.js";
 import { setupNetease } from "./netease-view.js";
+import { setupSmartVoice } from "./smart-voice-view.js";
 import { artwork, setCover } from "./artwork.js";
 
 const byId = (id) => document.getElementById(id);
@@ -156,7 +157,13 @@ function trackItem(index, { list = tracks, numbered = false } = {}) {
   }
   const name = document.createElement("strong");
   name.textContent = title;
-  button.append(artwork(online ? "online" : index, track.cover, track.id), name);
+  const titleBlock = document.createElement("span");
+  titleBlock.className = "track-title-block";
+  const subtitle = document.createElement("small");
+  subtitle.className = "mobile-only track-subtitle";
+  subtitle.textContent = style;
+  titleBlock.append(name, subtitle);
+  button.append(artwork(online ? "online" : index, track.cover, track.id), titleBlock);
   const current = online ? player.track.id === track.id : player.track.path === track.path;
   button.setAttribute("aria-current", String(current));
   button.addEventListener("click", () => {
@@ -186,6 +193,7 @@ function renderFavorites() {
   onlineFavorites.forEach((_, index) => items.push(trackItem(index, { list: onlineFavorites })));
   favoriteList.replaceChildren(...items);
   byId("favorite-count").textContent = items.length;
+  byId("mobile-favorite-count").textContent = items.length;
   byId("favorite-empty").hidden = items.length > 0;
 }
 
@@ -198,7 +206,9 @@ function renderQueue() {
     label.type = "button";
     label.className = "track-pick";
     label.setAttribute("aria-label", `播放待播《${title}》`);
-    label.append(artwork(entry.track.path ? entry.index : "online", entry.track.cover, entry.track.id), document.createTextNode(title));
+    const name = document.createElement("strong");
+    name.textContent = title;
+    label.append(artwork(entry.track.path ? entry.index : "online", entry.track.cover, entry.track.id), name);
     label.addEventListener("click", () => void runPlayerCommand("select-queued", "待播列表", { value: entry }));
     const remove = document.createElement("button");
     remove.type = "button";
@@ -340,6 +350,7 @@ function updateControl({ phase, preview = false, pitch, yaw, handLabel, confiden
     if (heard?.trim()) byId("voice-transcript").textContent = `听到：${heard}`;
     else if (phase === "idle") byId("voice-transcript").textContent = "听到的话会显示在这里";
   }
+  smartVoice?.update({ visible: isVoice, ready: phase === "listening" });
 }
 
 function showRecognition(message) {
@@ -367,6 +378,9 @@ function runVoiceCommand({ command, value, label }, phrase) {
 
   showRecognition(`最近识别：${source} → ${label}`);
   switch (command) {
+    case "smart-wake":
+      void smartVoice?.start();
+      break;
     case "play":
     case "pause":
       void runPlayerCommand(command, source);
@@ -429,6 +443,13 @@ const voice = new VoiceControl({
   onCommand: runVoiceCommand,
 });
 
+const smartVoice = setupSmartVoice({
+  voice,
+  audio,
+  play: (list, signal) => runPlayerCommand("play-selection", "智能点歌", { value: { list, signal } }),
+  onResult: showRecognition,
+});
+
 function selectMode(nextMode) {
   if (nextMode === mode) return;
   if (mode === "voice") voice.stop();
@@ -450,6 +471,7 @@ function selectMode(nextMode) {
 
 tracks.forEach((_, index) => trackList.append(trackItem(index, { numbered: true })));
 byId("library-count").textContent = `${tracks.length} 首歌曲`;
+byId("mobile-library-count").textContent = `${tracks.length} 首原创音轨`;
 
 for (const event of ["loadedmetadata", "durationchange", "timeupdate", "play", "pause", "emptied"]) {
   audio.addEventListener(event, renderProgress);
@@ -488,14 +510,21 @@ for (const option of document.querySelectorAll('input[name="control-mode"]')) {
   });
 }
 calibrateButton.addEventListener("click", () => camera.recalibrate());
-window.addEventListener("pagehide", () => {
+function stopInputs() {
   if (mode === "voice") {
+    smartVoice?.cancel();
     voice.stop();
     updateControl({ phase: "idle" });
   } else {
     camera.stop();
   }
-});
+}
+
+window.addEventListener("pagehide", stopInputs);
+if (document.documentElement.hasAttribute("data-mobile")) {
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopInputs(); });
+  window.addEventListener("nodradio-app-stopped", stopInputs);
+}
 
 renderTrack();
 renderSettings();
@@ -512,6 +541,7 @@ const neteaseView = setupNetease({
     renderFavoriteButton();
   },
   onSignedOut: () => {
+    smartVoice?.cancel();
     playerOperation += 1;
     player.execute("disconnect-online");
     renderTrack();

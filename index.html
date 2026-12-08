@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="app">
+  <div class="app" data-view="library">
     <aside class="sidebar" aria-label="主导航">
       <div class="brand"><span class="brand-mark" aria-hidden="true">♫</span><span>点头电台</span></div>
       <nav class="navigation">
@@ -18,10 +18,17 @@
         <button type="button" data-view-target="playlists" id="open-playlists" hidden><span aria-hidden="true">▦</span>我的歌单</button>
         <button type="button" data-view-target="controls"><span aria-hidden="true">◎</span>识别控制</button>
       </nav>
+      <nav class="mobile-navigation mobile-only" aria-label="手机主导航">
+        <button type="button" data-view-target="library" aria-current="page"><span aria-hidden="true">♫</span>曲库</button>
+        <button type="button" data-view-target="playing"><span aria-hidden="true">▷</span>播放</button>
+        <button type="button" data-view-target="controls"><span aria-hidden="true">◎</span>识别</button>
+        <button type="button" data-view-target="profile"><span aria-hidden="true">◉</span>我的</button>
+      </nav>
     </aside>
 
     <main class="main">
       <header class="topbar">
+        <button class="icon-button mobile-only" id="mobile-back" type="button" aria-label="返回" hidden>‹</button>
         <span id="view-name">本地音乐</span>
         <form class="online-search" id="netease-search" role="search" aria-label="搜索网易云音乐" hidden>
           <select name="kind" aria-label="搜索类型"><option value="song">歌曲</option><option value="playlist">歌单</option></select>
@@ -71,7 +78,37 @@
           </div>
         </section>
 
+        <section class="view mobile-profile mobile-only" id="profile-view" aria-labelledby="profile-title" hidden>
+          <header class="profile-header">
+            <span class="brand-mark" aria-hidden="true">♫</span>
+            <div><h1 id="profile-title">点头电台</h1><p>本机资料</p></div>
+          </header>
+          <div class="profile-links">
+            <button type="button" class="profile-link" id="mobile-open-playlists" hidden>
+              <span class="profile-icon" aria-hidden="true">▦</span>
+              <span><strong>我的歌单</strong><small>网易云歌单与导入</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-link" data-view-target="favorites">
+              <span class="profile-icon" aria-hidden="true">♡</span>
+              <span><strong>我的收藏</strong><small><span id="mobile-favorite-count">0</span> 首歌曲</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-link" data-view-target="library">
+              <span class="profile-icon" aria-hidden="true">♫</span>
+              <span><strong>本地音乐</strong><small id="mobile-library-count"></small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="profile-link" data-view-target="controls">
+              <span class="profile-icon" aria-hidden="true">◎</span>
+              <span><strong>识别控制</strong><small>头势、手势、语音</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+          </div>
+        </section>
+
         <section class="view" id="favorites-view" aria-labelledby="favorites-title" hidden>
+          <button class="secondary mobile-only favorites-back" type="button" data-view-target="profile">‹ 我的</button>
           <header class="view-heading">
             <h1 id="favorites-title">我的收藏</h1>
             <p><span id="favorite-count">0</span> 首歌曲 · 收藏保存在此设备</p>
@@ -150,6 +187,11 @@
                 <small id="voice-transcript">听到的话会显示在这里</small>
               </div>
             </div>
+            <div id="smart-output" class="smart-output" hidden>
+              <p id="smart-feedback" role="status"></p>
+              <p id="smart-transcript" hidden></p>
+              <button id="smart-send" type="button" class="secondary" hidden>说完，发送</button>
+            </div>
             <div class="camera-controls">
               <button id="camera-toggle" class="primary" type="button">开启摄像头</button>
               <button id="calibrate" class="secondary" type="button" disabled>重新校准</button>
@@ -166,6 +208,21 @@
                 <dt>页面</dt><dd>打开正在播放、打开我的收藏、打开本地音乐、打开识别控制</dd>
               </dl>
             </details>
+            <details id="smart-voice" class="voice-help smart-voice" hidden>
+              <summary>智能点歌 · 联网</summary>
+              <p>说「智能点歌」或点击「说一句」，听到提示音后再说需求。该段录音和转写会发送给硅基流动。</p>
+              <form id="smart-key-form">
+                <label for="smart-key">硅基流动 API Key</label>
+                <input id="smart-key" type="password" autocomplete="off" placeholder="sk-…" maxlength="203" required>
+                <button class="secondary" type="submit">保存</button>
+                <button class="secondary" id="smart-key-clear" type="button">清除</button>
+              </form>
+              <div class="camera-controls">
+                <label><input id="smart-enable" type="checkbox"> 开启智能点歌</label>
+                <button id="smart-listen" class="primary" type="button">说一句</button>
+              </div>
+              <p id="smart-key-feedback" class="feedback" role="status"></p>
+            </details>
             <div class="measurements" id="measurements" aria-label="识别读数">
               <div id="motion-value-a"><span id="motion-label-a">点头偏差</span><strong id="gesture-delta">—</strong></div>
               <div id="motion-value-b"><span id="motion-label-b">摇头偏差</span><strong id="gesture-yaw">—</strong></div>
@@ -175,6 +232,7 @@
         </section>
       </div>
 
+      <button id="queue-scrim" class="mobile-only queue-scrim" type="button" aria-hidden="true" tabindex="-1" hidden></button>
       <aside id="queue" class="queue-drawer" aria-labelledby="queue-title" hidden>
         <header>
           <div>

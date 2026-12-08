@@ -111,6 +111,8 @@ export class PlaylistPlayer {
         return;
       case "select-online":
         return this.selectTrack(value.list, value.index);
+      case "play-selection":
+        return this.playSelection(value.list, value.signal);
       case "select-queued":
         if (this.queue.includes(value)) return this.playQueued(value);
         return false;
@@ -189,12 +191,13 @@ export class PlaylistPlayer {
     return played;
   }
 
-  async playTrack(index, { list = this.list, restart = false, remember = true } = {}) {
+  async playTrack(index, { list = this.list, restart = false, remember = true, signal } = {}) {
+    if (signal?.aborted) return false;
     const request = ++this.playbackRequest;
     const track = list[index];
     if (this.list !== list || this.index !== index) {
       const source = track.path ? { url: track.path } : await this.resolveOnlineTrack(track.id);
-      if (request !== this.playbackRequest) return false;
+      if (request !== this.playbackRequest || signal?.aborted) return false;
       if (!source.url) {
         const error = new Error("Online audio is unavailable");
         error.catalogError = source.error;
@@ -212,6 +215,21 @@ export class PlaylistPlayer {
 
     await this.audio.play();
     return request === this.playbackRequest;
+  }
+
+  async playSelection(tracks, signal) {
+    const list = [...new Map(tracks.map((track) => [trackKey(track), track])).values()];
+    for (let index = 0; index < Math.min(list.length, 5); index += 1) {
+      try {
+        if (!await this.playTrack(index, { list, signal })) return false;
+        this.queue = list.slice(index).map((track, offset) => ({ list, track, index: index + offset }));
+        this.queueEntry = this.queue[0];
+        return true;
+      } catch (error) {
+        if (error.catalogError !== "unplayable") throw error;
+      }
+    }
+    throw Object.assign(new Error("No playable track in selection"), { catalogError: "unplayable" });
   }
 
   stepQueue(direction) {

@@ -21,6 +21,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 [hidden] { display: none !important; }
+html:not([data-mobile]) .mobile-only { display: none !important; }
 button, select, input { font: inherit; }
 button, select { cursor: pointer; }
 button:disabled, input:disabled { cursor: default; opacity: .55; }
@@ -216,6 +217,7 @@ button { color: inherit; }
 .track-pick .artwork, .queue-item .artwork { flex: 0 0 40px; width: 40px; }
 .track-pick[aria-current="true"] { color: var(--accent-dark); }
 .track-pick strong, .dock-song-text strong, .dock-song-text small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-title-block { display: grid; gap: 4px; min-width: 0; }
 .track-genre { color: var(--muted); font-size: 13px; }
 .icon-button {
   display: grid;
@@ -388,6 +390,14 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 10px; border: 0; bo
 .voice-help dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 9px; margin: 8px 0 0; line-height: 1.5; }
 .voice-help dt { color: var(--pine-jade); font-weight: 650; }
 .voice-help dd { margin: 0; color: var(--muted); }
+.smart-voice > p { margin-top: 8px; }
+.smart-voice form { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.smart-voice form input { flex: 1 1 150px; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); }
+.smart-voice label { align-self: center; }
+.smart-output { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); font-size: 13px; }
+.smart-output p[data-error="true"] { color: var(--accent-dark); }
+#smart-transcript { margin-top: 5px; color: var(--pine-jade); line-height: 1.5; overflow-wrap: anywhere; }
+#smart-send { margin-top: 8px; }
 .measurements { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
 .measurements[data-mode="voice"] { grid-template-columns: 1fr; }
 .measurements div { display: grid; gap: 4px; padding: 8px; border-radius: 7px; background: #f6f0e1; font-size: 12px; }

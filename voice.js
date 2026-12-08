@@ -1,7 +1,9 @@
 import { matchVoiceCommand, voiceGrammar } from "./voice-commands.js";
+import { VoiceClip } from "./voice-clip.js";
 
 const ENGINE = new URL("./vendor/vosk.js", import.meta.url);
-const MODEL = new URL("./vendor/voice-cn.tar.gz", import.meta.url);
+const modelFile = document.documentElement.hasAttribute("data-mobile") ? "voice-cn.tgz" : "voice-cn.tar.gz";
+const MODEL = new URL(`./vendor/${modelFile}`, import.meta.url);
 const PROCESSOR = new URL("./voice-capture.js", import.meta.url);
 
 let library;
@@ -88,12 +90,12 @@ export class VoiceControl {
       const recognizer = new session.model.KaldiRecognizer(context.sampleRate, voiceGrammar);
       recognizer.on("error", () => this.fail(session, "语音识别已中断，请重新开启。"));
       recognizer.on("partialresult", ({ result }) => {
-        if (this.session === session) {
+        if (this.session === session && !session.clip) {
           this.onState({ phase: "listening", heard: result?.partial || "" });
         }
       });
       recognizer.on("result", ({ result }) => {
-        if (this.session !== session) return;
+        if (this.session !== session || session.clip) return;
         const heard = result?.text || "";
         const action = matchVoiceCommand(heard);
         this.onState({ phase: "listening", heard });
@@ -113,6 +115,18 @@ export class VoiceControl {
       session.source = context.createMediaStreamSource(stream);
       processor.port.onmessage = ({ data }) => {
         if (this.session !== session) return;
+        if (session.clip) {
+          if (context.currentTime >= session.recordAt) {
+            try {
+              session.preview?.acceptWaveformFloat(data, context.sampleRate);
+            } catch {
+              session.preview?.remove();
+              session.preview = null;
+            }
+            session.clip.push(data);
+          }
+          return;
+        }
         try {
           recognizer.acceptWaveformFloat(data, context.sampleRate);
         } catch (error) {
@@ -131,6 +145,55 @@ export class VoiceControl {
     }
   }
 
+  recordRequest(onPreview) {
+    const session = this.session;
+    if (!session?.processor || session.clip) return Promise.resolve(null);
+    const context = session.context;
+    const start = context.currentTime;
+    const cue = context.createOscillator();
+    const level = context.createGain();
+    cue.frequency.value = 880;
+    level.gain.setValueAtTime(0.04, start);
+    level.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+    cue.connect(level).connect(context.destination);
+    cue.start(start);
+    cue.stop(start + 0.12);
+    session.recordAt = start + 0.16;
+    return new Promise((resolve) => {
+      const finish = (bytes) => {
+        clearTimeout(timeout);
+        session.clip = null;
+        const preview = session.preview;
+        session.preview = null;
+        preview?.remove();
+        resolve(bytes);
+      };
+      const timeout = setTimeout(() => finish(null), 11000);
+      session.clip = new VoiceClip(context.sampleRate, finish);
+      try {
+        const preview = new session.model.KaldiRecognizer(context.sampleRate);
+        session.preview = preview;
+        let prefix = "";
+        preview.on("partialresult", ({ result }) => {
+          if (session.preview === preview && result?.partial) onPreview(prefix + result.partial);
+        });
+        preview.on("result", ({ result }) => {
+          if (session.preview !== preview || !result?.text) return;
+          prefix += result.text + " ";
+          onPreview(prefix);
+        });
+      } catch { /* The cloud transcript is still available. */ }
+    });
+  }
+
+  finishRequest() {
+    this.session?.clip?.finish();
+  }
+
+  cancelRequest() {
+    this.session?.clip?.done(null);
+  }
+
   fail(session, message) {
     if (this.session !== session) return;
     this.stop();
@@ -140,6 +203,7 @@ export class VoiceControl {
   stop() {
     const session = this.session;
     if (!session) return;
+    this.cancelRequest();
     this.session = null;
     session.abort.abort();
     session.stream?.getTracks().forEach((track) => track.stop());

@@ -27,6 +27,7 @@ const commands = [
   { command: "play-title", value: "云层", label: "播放云层", phrases: ["播放 云层", "播放 云 层"] },
   { command: "play-title", value: "晨光", label: "播放晨光", phrases: ["播放 晨光", "播放 晨 光"] },
   { command: "play-title", value: "夜行", label: "播放夜行", phrases: ["播放 夜行", "播放 夜 行"] },
+  { command: "smart-wake", label: "智能点歌", phrases: ["智能 点歌", "智能 点 歌", "智 能 点 歌", "智能点歌"] },
 ];
 
 const normalize = (phrase) => phrase.replace(/[\s，。！、,.!？?]/g, "").trim();

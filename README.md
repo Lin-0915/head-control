@@ -32,6 +32,26 @@ pnpm run dist:win
 
 安装包输出到 `dist/`。打包工具首次运行时会下载 NSIS。
 
+## 安卓预览版
+
+安卓工程位于 `android-app/`，使用 Capacitor 和 Android WebView。应用包含原创曲库、播放页、收藏、待播列表，以及前台头势、手势和离线语音。识别在进入后台后关闭。
+
+联网点歌时，在应用顶部点「登录网易云」，使用网易云音乐 App 扫码确认。进入「识别 → 语音」，展开「智能点歌」，保存硅基流动中国站 API Key，勾选「开启智能点歌」并开启麦克风。说「智能点歌」，听到提示音后说「播放薛之谦天外来物」「播放林俊杰的专辑」或「播放适合跑步的音乐」。录音时显示本机转写预览，提交后显示硅基流动的转写结果。
+
+安卓版直连硅基流动和网易云，使用 Android Keystore 保护 API Key 和扫码会话。联网音源由网易云按账号和曲目权限提供。
+
+在装有 JDK 21、Android SDK API 36 和 Build Tools 35.0.0 的环境中，从仓库根目录运行：
+
+```powershell
+cd android-app
+pnpm install --ignore-workspace --frozen-lockfile
+pnpm --ignore-workspace run sync
+cd android
+.\gradlew.bat assembleDebug
+```
+
+APK 输出到 `android-app/android/app/build/outputs/apk/debug/app-debug.apk`。同步步骤会将播放器、原创音轨和离线模型复制进 APK。
+
 也可以用浏览器验证同一套播放器：
 
 ```powershell
@@ -112,7 +132,7 @@ Windows 开发版在顶部提供搜索框和「登录网易云」。用手机上
 | 网易云歌单读取 | 官方 CLI 有歌单查看功能。待使用授权账号读取一份歌单。 |
 | 网易云应用内播放 | 官方 CLI 提供播控。自建播放器所需的音源访问权限仍待确认。 |
 | 网易云红心写入 | 待确认个人应用能否写入账号的红心收藏。 |
-| 小米 14 前摄 | 当前开发环境缺少 Android SDK，待构建 APK 后用前摄验收头势和手势。 |
+| 小米 14 前摄 | 安卓工程已声明相机权限，待用手机验收头势和手势。 |
 | 小米 14 麦克风 | 待在 APK 中验证权限授予、拒绝和中文口令识别。 |
 | 小米 14 离线模型 | 待在飞行模式下验证 MediaPipe 和 Vosk 模型能从 APK 本地资源加载。 |
 
